@@ -54,14 +54,12 @@
   };
 
   // ---------- 存储 ----------
+  // 存档按用户 + 游戏类型隔离：同一用户下每个小游戏共用一个档，跨页面/跨组件实例续玩。
   function scope() {
-    try {
-      var u = window.SCOPE_TAG || 'guest';
-      var p = (window.PAGE && window.PAGE.id) || '';
-      return String(u) + '@' + (p || 'p1');
-    } catch (e) { return 'guest@p1'; }
+    try { return String(window.SCOPE_TAG || 'guest'); }
+    catch (e) { return 'guest'; }
   }
-  function key(type, id, suffix) { return PFX + scope() + '_' + type + '_' + id + (suffix ? '_' + suffix : ''); }
+  function key(type, id, suffix) { return PFX + scope() + '_' + type + (suffix ? '_' + suffix : ''); }
   K.load = function (type, id, def) {
     try { var s = localStorage.getItem(key(type, id)); return s ? JSON.parse(s) : def; }
     catch (e) { return def; }
