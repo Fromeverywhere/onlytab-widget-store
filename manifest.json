@@ -1,6 +1,6 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "updated": "2026-12-20",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
@@ -9,16 +9,16 @@
       "type": "ot-game-core",
       "name": "小游戏运行库",
       "kind": "core",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "file": "core/ot-game-kit.js",
-      "desc": "所有小游戏共用的缓存/难度/历史/人机引擎，安装游戏时自动安装。",
+      "desc": "所有小游戏共用的缓存/难度/历史/人机引擎与自适应缩放，安装游戏时自动安装。",
       "author": "OnlyTab"
     },
     {
       "type": "game2048",
       "name": "2048",
       "kind": "widget",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "games",
       "icon": "🔢",
       "file": "widgets/game2048.js",
@@ -26,13 +26,14 @@
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
-      ]
+      ],
+      "shot": "shots/game2048.webp"
     },
     {
       "type": "gomoku",
       "name": "五子棋",
       "kind": "widget",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "games",
       "icon": "⚫",
       "file": "widgets/gomoku.js",
@@ -40,13 +41,14 @@
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
-      ]
+      ],
+      "shot": "shots/gomoku.webp"
     },
     {
       "type": "xiangqi",
       "name": "中国象棋",
       "kind": "widget",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "games",
       "icon": "♟️",
       "file": "widgets/xiangqi.js",
@@ -54,13 +56,14 @@
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
-      ]
+      ],
+      "shot": "shots/xiangqi.webp"
     },
     {
       "type": "chess",
       "name": "国际象棋",
       "kind": "widget",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "games",
       "icon": "♜",
       "file": "widgets/chess.js",
@@ -68,13 +71,14 @@
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
-      ]
+      ],
+      "shot": "shots/chess.webp"
     },
     {
       "type": "guandan",
       "name": "掼蛋",
       "kind": "widget",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "games",
       "icon": "🃏",
       "file": "widgets/guandan.js",
@@ -82,13 +86,14 @@
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
-      ]
+      ],
+      "shot": "shots/guandan.webp"
     },
     {
       "type": "checkers",
       "name": "跳棋",
       "kind": "widget",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "games",
       "icon": "🔴",
       "file": "widgets/checkers.js",
@@ -96,13 +101,14 @@
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
-      ]
+      ],
+      "shot": "shots/checkers.webp"
     },
     {
       "type": "shuangkou",
       "name": "双扣",
       "kind": "widget",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "category": "games",
       "icon": "🂡",
       "file": "widgets/shuangkou.js",
@@ -110,7 +116,8 @@
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
-      ]
+      ],
+      "shot": "shots/shuangkou.webp"
     }
   ]
 }
