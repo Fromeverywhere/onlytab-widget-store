@@ -1,0 +1,116 @@
+{
+  "name": "OnlyTab 小组件商城",
+  "version": "1.0.0",
+  "updated": "2026-12-20",
+  "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
+  "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
+  "widgets": [
+    {
+      "type": "ot-game-core",
+      "name": "小游戏运行库",
+      "kind": "core",
+      "version": "1.0.0",
+      "file": "core/ot-game-kit.js",
+      "desc": "所有小游戏共用的缓存/难度/历史/人机引擎，安装游戏时自动安装。",
+      "author": "OnlyTab"
+    },
+    {
+      "type": "game2048",
+      "name": "2048",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "games",
+      "icon": "🔢",
+      "file": "widgets/game2048.js",
+      "desc": "经典数字合并游戏，支持 4×4/5×5 难度、自动存档、历史与最高分。",
+      "author": "OnlyTab",
+      "requires": [
+        "ot-game-core"
+      ]
+    },
+    {
+      "type": "gomoku",
+      "name": "五子棋",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "games",
+      "icon": "⚫",
+      "file": "widgets/gomoku.js",
+      "desc": "五子连珠，三档难度人机对战，落子自动存档、可续局。",
+      "author": "OnlyTab",
+      "requires": [
+        "ot-game-core"
+      ]
+    },
+    {
+      "type": "xiangqi",
+      "name": "中国象棋",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "games",
+      "icon": "♟️",
+      "file": "widgets/xiangqi.js",
+      "desc": "完整中国象棋规则，人机对战，难度可选、对局存档与历史。",
+      "author": "OnlyTab",
+      "requires": [
+        "ot-game-core"
+      ]
+    },
+    {
+      "type": "chess",
+      "name": "国际象棋",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "games",
+      "icon": "♜",
+      "file": "widgets/chess.js",
+      "desc": "国际象棋，人机对战，三档难度、自动存档与历史记录。",
+      "author": "OnlyTab",
+      "requires": [
+        "ot-game-core"
+      ]
+    },
+    {
+      "type": "guandan",
+      "name": "掼蛋",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "games",
+      "icon": "🃏",
+      "file": "widgets/guandan.js",
+      "desc": "掼蛋出牌练习，合理随机人机配合，牌局存档与计分。",
+      "author": "OnlyTab",
+      "requires": [
+        "ot-game-core"
+      ]
+    },
+    {
+      "type": "checkers",
+      "name": "跳棋",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "games",
+      "icon": "🔴",
+      "file": "widgets/checkers.js",
+      "desc": "中国跳棋，人机对战，难度可选、对局自动存档。",
+      "author": "OnlyTab",
+      "requires": [
+        "ot-game-core"
+      ]
+    },
+    {
+      "type": "shuangkou",
+      "name": "双扣",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "games",
+      "icon": "🂡",
+      "file": "widgets/shuangkou.js",
+      "desc": "双扣出牌练习，合理随机人机，牌局存档与计分。",
+      "author": "OnlyTab",
+      "requires": [
+        "ot-game-core"
+      ]
+    }
+  ]
+}
