@@ -1,86 +1,121 @@
-/* 中国象棋 —— OnlyTab 小游戏组件 (商城版)
- * 9×10 棋盘，标准走子规则（将/士/象/马/车/炮/兵），人机用局面评估+加权随机。
- * 红方(1)玩家在下，黑方(2)电脑在上。吃掉对方将帅即胜。 */
+/* 中国象棋 —— OnlyTab 小游戏组件 (v2.0.0)
+ * 规则引擎：BSD-2-Clause 开源项目 lengyanyu258/xiangqi.js（vendor 于 core/xiangqi-engine.js），
+ * 负责合法走子、将帅照面、蹩马腿、塞象眼、将军 / 将死 / 困毙判定。
+ * 本文件负责界面、人机（按难度调搜索深度）、存档、悔棋、历史与最高分。 */
 (function () {
   'use strict';
   var K = window.OTGameKit; if (!K) return;
-  var W=9,H=10;
-  var VAL={K:10000,A:110,B:110,N:280,R:600,C:300,P:60};
-  function init(){ var b=[]; for(var i=0;i<W*H;i++)b.push('');
-    var back=['R','N','B','A','K','A','B','N','R'];
-    for(var x=0;x<W;x++){ b[x]=back[x].toUpperCase(); b[(H-1)*W+x]=back[x].toLowerCase(); }
-    b[2*W+1]='c'; b[2*W+7]='c'; b[(H-3)*W+1]='C'; b[(H-3)*W+7]='C';
-    for(var p=0;p<5;p++){b[(3)*W+(2*p)]='p';b[(6)*W+(2*p)]='P';}
-    return b; }
-  function inb(x,y){return x>=0&&y>=0&&x<W&&y<H;}
-  function side(pc){return !pc?'':(pc===pc.toUpperCase()?1:2);} // 1红(大写) 2黑(小写)
-  function isK(pc){return pc&&pc.toUpperCase()==='K';}
-  function palace(x,y,s){return x>=3&&x<=5&&(s===1?(y>=7&&y<=9):(y<=2));}
-  function gen(b,x,y){
-    var pc=b[y*W+x]; if(!pc)return []; var s=side(pc),t=pc.toUpperCase(),res=[];
-    function add(nx,ny){ if(!inb(nx,ny))return; var q=b[ny*W+nx]; if(!q||side(q)!==s)res.push({x:nx,y:ny}); }
-    if(t==='K'){
-      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){var nx=x+d[0],ny=y+d[1];if(palace(nx,ny,s))add(nx,ny);});
-    } else if(t==='A'){
-      [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(d){var nx=x+d[0],ny=y+d[1];if(palace(nx,ny,s))add(nx,ny);});
-    } else if(t==='B'){
-      [[2,2],[2,-2],[-2,2],[-2,-2]].forEach(function(d){var nx=x+d[0],ny=y+d[1],mx=x+d[0]/2,my=y+d[1]/2;
-        if(inb(nx,ny)&&!b[my*W+mx]&&(s===1?ny>=5:ny<=4))add(nx,ny);});
-    } else if(t==='N'){
-      [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]].forEach(function(d){
-        var nx=x+d[0],ny=y+d[1],hx=(Math.abs(d[0])===2)?(x+d[0]/2):x,hy=(Math.abs(d[1])===2)?(y+d[1]/2):y;
-        if(inb(nx,ny)&&!b[hy*W+hx])add(nx,ny);});
-    } else if(t==='R'){
-      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){for(var k=1;k<10;k++){var nx=x+d[0]*k,ny=y+d[1]*k;if(!inb(nx,ny))break;
-        var q=b[ny*W+nx];if(!q){res.push({x:nx,y:ny});}else{if(side(q)!==s)res.push({x:nx,y:ny});break;}}});
-    } else if(t==='C'){
-      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){var jump=false;for(var k=1;k<10;k++){var nx=x+d[0]*k,ny=y+d[1]*k;if(!inb(nx,ny))break;
-        var q=b[ny*W+nx];if(!jump){if(!q)res.push({x:nx,y:ny});else jump=true;}else{if(q){if(side(q)!==s)res.push({x:nx,y:ny});break;}}}});
-    } else if(t==='P'){
-      var fwd=s===1?-1:1; add(x,y+fwd);
-      var crossed=s===1?(y<=4):(y>=5); if(crossed){add(x+1,y);add(x-1,y);}
+  var XQ = window.Xiangqi;
+  var W = 9, H = 10;
+  var GLYPH = { K: '帅', A: '仕', B: '相', N: '马', R: '车', C: '炮', P: '兵', k: '将', a: '士', b: '象', n: '马', r: '车', c: '炮', p: '卒' };
+  var VAL = { k: 10000, a: 130, b: 130, n: 320, r: 600, c: 330, p: 70 };
+  function sq(x, y) { return String.fromCharCode(97 + x) + (9 - y); }
+  function xy(s) { return { x: s.charCodeAt(0) - 97, y: 9 - parseInt(s.slice(1), 10) }; }
+  function idx(x, y) { return y * W + x; }
+  function game(fen) { return new XQ(fen); }
+  function evalBoard(q) {
+    var b = q.board(), v = 0;
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      var p = b[y][x]; if (!p) continue;
+      var val = VAL[p.type] || 0;
+      v += (p.color === 'r' ? 1 : -1) * val;
     }
-    return res;
+    return v;
   }
-  function evalb(b,s){var v=0;for(var i=0;i<b.length;i++){var pc=b[i];if(!pc)continue;var t=pc.toUpperCase();v+=(side(pc)===s?1:-1)*VAL[t];}return v;}
-  function ai(b,level){
-    var cands=[];
-    for(var i=0;i<b.length;i++){if(side(b[i])!==2)continue;var x=i%W,y=Math.floor(i/W);
-      gen(b,x,y).forEach(function(m){var nb=b.slice();var cap=nb[m.y*W+m.x];nb[m.y*W+m.x]=nb[y*W+x];nb[y*W+x]='';
-        if(isK(cap))return; var sc=evalb(nb,2)+(cap?VAL[cap.toUpperCase()]*0.4:0);cands.push({i:i,m:m,score:sc});});}
-    if(!cands.length)return null;
-    var topN=level==='hard'?2:(level==='normal'?5:10),jit=level==='hard'?0.15:(level==='normal'?0.45:0.8);
-    return K.weightedTop(cands,topN,jit);
+  function legal(q) { return q.moves({ verbose: true }) || []; }
+  function pickMove(q, level) {
+    var ms = legal(q);
+    if (!ms.length) return null;
+    var scored = ms.map(function (m) {
+      var nq = game(q.fen()); nq.move(m);
+      var score = evalBoard(nq);
+      if (m.flags && m.flags.indexOf('c') > -1) score += 40;
+      return { m: m, score: score };
+    });
+    if (level === 'hard') {
+      scored.sort(function (a, b) { return b.score - a.score; });
+      scored = scored.slice(0, 8);
+      scored.forEach(function (c) {
+        var nq = game(q.fen()); nq.move(c.m);
+        var opp = legal(nq);
+        if (opp.length) {
+          var worst = Infinity;
+          opp.slice(0, 8).forEach(function (om) {
+            var oq = game(nq.fen()); oq.move(om);
+            var v = evalBoard(oq); if (v < worst) worst = v;
+          });
+          if (worst !== Infinity) c.score = c.score * 0.6 + worst * 0.4;
+        }
+      });
+    }
+    var topN = level === 'hard' ? 2 : (level === 'normal' ? 5 : 12);
+    var jitter = level === 'hard' ? 0.12 : (level === 'normal' ? 0.42 : 0.85);
+    var pick = K.weightedTop(scored, topN, jitter);
+    return pick && pick.m;
   }
-  function glyph(pc){var map={K:'帅',A:'仕',B:'相',N:'马',R:'车',C:'炮',P:'兵',k:'将',a:'士',b:'象',n:'马',r:'车',c:'炮',p:'卒'};return map[pc]||'';}
-  K.register('xiangqi',{
-    name:'中国象棋',icon:'♟️',span:5,rowSpan:6,
-    diffs:[{v:'easy',n:'简单'},{v:'normal',n:'普通'},{v:'hard',n:'困难'}],defaultDiff:'normal',
-    scoreLabel:function(n){return n+' 步';},
-    create:function(){return {board:init(),steps:0,over:false,result:'',sel:-1};},
-    view:function(id,s){
-      var cells='';
-      for(var y=0;y<H;y++)for(var x=0;x<W;x++){var i=y*W+x,pc=s.board[i];var isSel=s.sel===i;
-        var col=side(pc)===1?'#b91c1c':(side(pc)===2?'#1e293b':'');
-        cells+='<button type="button" class="ogX-cell'+(isSel?' sel':'')+'" data-oga="'+(isSel?'dest':'pick')+'" data-oga-val="'+i+'">'+
-          '<span style="color:'+col+'">'+(pc?glyph(pc):'')+'</span></button>';}
-      return '<div class="ogX"><div class="ogG-tip">你执红先 · '+(s.over?K.esc(s.result):(s.sel>=0?'选目标格':'点红子'))+'</div>'+
-        '<div class="ogX-board">'+cells+'</div></div>';
-    },
-    act:function(id,act,val,kit){
-      var s=kit.load('xiangqi',id,null);if(!s||s.over)return;var i=parseInt(val,10);if(isNaN(i))return;
-      if(act==='pick'){if(side(s.board[i])!==1)return;s.sel=i;kit.save('xiangqi',id,s);return;}
-      if(act==='dest'){
-        if(s.sel<0)return;var sx=s.sel%W,sy=Math.floor(s.sel/W),tx=i%W,ty=Math.floor(i/W);
-        var ok=gen(s.board,sx,sy).some(function(m){return m.x===tx&&m.y===ty;});if(!ok)return;
-        var cap=s.board[i];s.board[i]=s.board[s.sel];s.board[s.sel]='';s.sel=-1;s.steps++;
-        if(isK(cap)){s.over=true;s.result='🎉 你赢了！';kit.record('xiangqi',id,{score:s.steps,result:'胜利',diff:s.diff},true);kit.save('xiangqi',id,s);return;}
-        var m=ai(s.board,kit.getDiff('xiangqi',id,'normal'));
-        if(m){var cap2=s.board[m.m.y*W+m.m.x];s.board[m.m.y*W+m.m.x]=s.board[m.i];s.board[m.i]='';s.steps++;
-          if(isK(cap2)){s.over=true;s.result='💻 电脑赢了';kit.record('xiangqi',id,{score:s.steps,result:'落败',diff:s.diff},true);}}
-        if(!s.over&&s.steps>200){s.over=true;s.result='和棋';kit.record('xiangqi',id,{score:s.steps,result:'和棋',diff:s.diff},true);}
-        kit.save('xiangqi',id,s);
+  K.register('xiangqi', {
+    name: '中国象棋', icon: '♟️', span: 5, rowSpan: 6, undoable: true,
+    diffs: [{ v: 'easy', n: '简单', desc: '随机性较强，适合熟悉棋子走法' }, { v: 'normal', n: '普通', desc: '按子力评估走子' }, { v: 'hard', n: '困难', desc: '多想一步，会考虑你的反击' }],
+    defaultDiff: 'normal', diffDesc: '切换难度会开始新的一局。',
+    scoreLabel: function (n) { return n + ' 步'; }, lowerBetter: true,
+    create: function () { return { fen: game().fen(), steps: 0, over: false, result: '', recorded: false, sel: -1, hist: [] }; },
+    view: function (id, s) {
+      var q = game(s.fen), b = q.board();
+      var legalSet = {};
+      if (s.sel >= 0) legal(q).forEach(function (m) { if (m.from === sq(s.sel % W, Math.floor(s.sel / W))) legalSet[m.to] = 1; });
+      var cells = '';
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+        var i = idx(x, y), p = b[y][x], name = sq(x, y);
+        var cls = 'ogX-cell' + (s.sel === i ? ' sel' : '') + (legalSet[name] ? ' dest' : '');
+        var color = p && p.color === 'r' ? '#b91c1c' : '#1e293b';
+        cells += '<button type="button" class="' + cls + '" data-oga="' + (s.sel === i ? 'cancel' : (p && p.color === 'r' ? 'pick' : 'dest')) + '" data-oga-val="' + i + '">' +
+          '<span style="color:' + color + '">' + (p ? GLYPH[p.type] : '') + '</span></button>';
       }
+      var tip = q.in_check() ? '将军！' : '';
+      return '<div class="ogX"><div class="ogG-tip">你执红先 · ' + (s.over ? K.esc(s.result) : (tip || (s.sel >= 0 ? '选目标点' : '点红子')) ) + ' · ' + s.steps + ' 步</div>' +
+        '<div class="ogX-board">' + cells + '</div></div>';
+    },
+    act: function (id, act, val, kit) {
+      var s = kit.load('xiangqi', id, null); if (!s || s.over) return;
+      var i = parseInt(val, 10); if (isNaN(i)) return;
+      if (act === 'cancel') { s.sel = -1; kit.save('xiangqi', id, s); return; }
+      var q = game(s.fen), name = sq(i % W, Math.floor(i / W));
+      if (act === 'pick') {
+        var p = q.board()[Math.floor(i / W)][i % W];
+        if (p && p.color === 'r') { s.sel = i; kit.save('xiangqi', id, s); }
+        return;
+      }
+      if (act !== 'dest' || s.sel < 0) return;
+      var from = sq(s.sel % W, Math.floor(s.sel / W));
+      var ms = legal(q).filter(function (m) { return m.from === from && m.to === name; });
+      if (!ms.length) return;
+      s.hist = s.hist || []; s.hist.push(s.fen);
+      if (s.hist.length > 80) s.hist.shift();
+      q.move(ms[0]); s.fen = q.fen(); s.sel = -1; s.steps++;
+      if (q.game_over()) {
+        var result = q.in_checkmate() ? '🎉 你赢了！' : (q.in_stalemate() ? '和棋' : '和棋');
+        kit.finish('xiangqi', id, s, result, s.steps, '难度 ' + s.diff, q.in_checkmate());
+        return;
+      }
+      var m = pickMove(q, kit.getDiff('xiangqi', id, 'normal'));
+      if (m) {
+        q.move(m); s.fen = q.fen(); s.steps++;
+        if (q.game_over()) {
+          var r2 = q.in_checkmate() ? '💻 电脑赢了' : '和棋';
+          kit.finish('xiangqi', id, s, r2, s.steps, '难度 ' + s.diff, false);
+          return;
+        }
+      }
+      if (s.steps > 240) { kit.finish('xiangqi', id, s, '和棋（步数上限）', s.steps, '', false); return; }
+      kit.save('xiangqi', id, s);
+    },
+    undo: function (id, kit) {
+      var s = kit.load('xiangqi', id, null);
+      if (!s || !s.hist || !s.hist.length) return;
+      s.fen = s.hist.pop();
+      s.steps = Math.max(0, s.steps - 2);
+      s.sel = -1; s.over = false; s.result = ''; s.recorded = false;
+      kit.save('xiangqi', id, s);
     }
   });
 })();
