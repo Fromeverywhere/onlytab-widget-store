@@ -1,82 +1,154 @@
-/* 五子棋 —— OnlyTab 小游戏组件 (商城版) */
+/* 五子棋 —— OnlyTab 小游戏组件 (v2.0.0)
+ * 规则参考 MIT 项目 sen-ltd/gomoku-ai：15×15 自由规则，模式评分 + 候选点搜索，
+ * 简单=贪心随机、普通=2 层搜索、困难=3 层搜索（带 alpha-beta 剪枝）。
+ * 支持悔棋、落子记录、难度、历史与最高分。 */
 (function () {
   'use strict';
   var K = window.OTGameKit; if (!K) return;
-  var N = 15, DIRS = [[1,0],[0,1],[1,1],[1,-1]];
-  function board() { var b = []; for (var i=0;i<N*N;i++) b.push(0); return b; }
-  function inb(x,y){ return x>=0&&y>=0&&x<N&&y<N; }
-  // 评估某点落子后对 p 的分数（进攻+防守权重）
+  var N = 15, DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  function inb(x, y) { return x >= 0 && y >= 0 && x < N && y < N; }
+  function board() { var b = []; for (var i = 0; i < N * N; i++) b.push(0); return b; }
   function scoreAt(b, x, y, p) {
     var total = 0;
-    DIRS.forEach(function (d) {
-      var cnt=1, open=0, block=0;
-      // 正方向
-      for (var s=1;s<=4;s++){ var xx=x+d[0]*s, yy=y+d[1]*s; if(!inb(xx,yy)){block++;break;} if(b[yy*N+xx]===p)cnt++; else if(b[yy*N+xx]===0){if(s<=4)open++;}else{block++;break;} }
-      // 反方向
-      for (var s2=1;s2<=4;s2++){ var xx2=x-d[0]*s2, yy2=y-d[1]*s2; if(!inb(xx2,yy2)){block++;break;} if(b[yy2*N+xx2]===p)cnt++; else if(b[yy2*N+xx2]===0){if(s2<=4)open++;}else{block++;break;} }
-      var v = 0;
-      if (cnt>=5) v=1e7; else if(cnt===4) v=block===0?1e5:(block===1?8000:100);
-      else if(cnt===3) v=block===0?5000:(block===1?600:40);
-      else if(cnt===2) v=block===0?300:(block===1?60:10);
-      else v=8;
+    for (var d = 0; d < DIRS.length; d++) {
+      var dx = DIRS[d][0], dy = DIRS[d][1], cnt = 1, ends = 0;
+      [[dx, dy], [-dx, -dy]].forEach(function (dir) {
+        for (var s = 1; s <= 4; s++) {
+          var xx = x + dir[0] * s, yy = y + dir[1] * s;
+          if (!inb(xx, yy)) { ends++; break; }
+          if (b[yy * N + xx] === p) cnt++;
+          else if (!b[yy * N + xx]) { ends++; break; }
+          else { break; }
+        }
+      });
+      var v = 9;
+      if (cnt >= 5) v = 10000000;
+      else if (cnt === 4) v = ends === 2 ? 100000 : (ends === 1 ? 8000 : 120);
+      else if (cnt === 3) v = ends === 2 ? 6000 : (ends === 1 ? 620 : 45);
+      else if (cnt === 2) v = ends === 2 ? 320 : (ends === 1 ? 65 : 12);
       total += v;
-    });
+    }
     return total;
   }
-  function ai(b, level) {
-    var cands = [];
-    for (var y=0;y<N;y++) for (var x=0;x<N;x++) {
-      if (b[y*N+x]) continue;
-      var atk = scoreAt(b,x,y,2), def = scoreAt(b,x,y,1);
-      var score = Math.max(atk, def*0.9);
-      cands.push({ x:x, y:y, score:score });
+  function evalBoard(b, p, q) {
+    var v = 0;
+    for (var i = 0; i < b.length; i++) {
+      if (b[i] === p) v += scoreAt(b, i % N, Math.floor(i / N), p) * 0.1;
+      else if (b[i] === q) v -= scoreAt(b, i % N, Math.floor(i / N), q) * 0.095;
     }
-    cands.sort(function(a,b2){ return b2.score-a.score; });
+    return v;
+  }
+  function candidates(b, limit) {
+    var near = [], any = false;
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
+      if (b[y * N + x]) { any = true; continue; }
+      var hit = false;
+      for (var dy = -2; dy <= 2 && !hit; dy++) for (var dx = -2; dx <= 2; dx++) {
+        var xx = x + dx, yy = y + dy;
+        if (inb(xx, yy) && b[yy * N + xx]) { hit = true; break; }
+      }
+      if (hit) near.push({ x: x, y: y, i: y * N + x });
+    }
+    if (!any) return [{ x: 7, y: 7, i: 7 * N + 7 }];
+    near.forEach(function (c) {
+      c.score = Math.max(scoreAt(b, c.x, c.y, 2), scoreAt(b, c.x, c.y, 1) * 1.02) +
+        (14 - Math.abs(c.x - 7) - Math.abs(c.y - 7)) * 2;
+    });
+    near.sort(function (a, b2) { return b2.score - a.score; });
+    return limit ? near.slice(0, limit) : near;
+  }
+  function search(b, depth, alpha, beta, me, width) {
+    var cands = candidates(b, width);
+    var best = me === 2 ? -Infinity : Infinity;
+    for (var k = 0; k < cands.length; k++) {
+      var i = cands[k].i;
+      b[i] = me;
+      var sc = depth <= 1 ? evalBoard(b, 2, 1) : search(b, depth - 1, alpha, beta, me === 2 ? 1 : 2, width);
+      b[i] = 0;
+      if (me === 2) { if (sc > best) best = sc; if (best > alpha) alpha = best; }
+      else { if (sc < best) best = sc; if (best < beta) beta = best; }
+      if (beta <= alpha) break;
+    }
+    return best === Infinity || best === -Infinity ? evalBoard(b, 2, 1) : best;
+  }
+  function ai(b, level) {
+    var width = level === 'hard' ? 8 : (level === 'normal' ? 6 : 10);
+    var cands = candidates(b, width);
     if (!cands.length) return null;
-    var topN = level==='hard'?3:(level==='normal'?6:12);
-    var jitter = level==='hard'?0.15:(level==='normal'?0.4:0.75);
-    var pick = K.weightedTop(cands, topN, jitter);
-    return pick;
+    // 一步成五必须拦/赢
+    for (var i = 0; i < cands.length; i++) {
+      if (scoreAt(b, cands[i].x, cands[i].y, 2) >= 10000000) return cands[i];
+    }
+    var depth = level === 'hard' ? 3 : (level === 'normal' ? 2 : 1);
+    cands.forEach(function (c) {
+      b[c.i] = 2;
+      var val = depth === 1 ? scoreAt(b, c.x, c.y, 2) : search(b, depth - 1, -Infinity, Infinity, 1, width);
+      b[c.i] = 0;
+      c.score = val;
+    });
+    var topN = level === 'hard' ? 2 : (level === 'normal' ? 4 : 10);
+    var jitter = level === 'hard' ? 0.14 : (level === 'normal' ? 0.42 : 0.85);
+    return K.weightedTop(cands, topN, jitter);
   }
   function win(b, x, y, p) {
-    DIRS.forEach(function (d) {
-      var c=1;
-      for(var s=1;s<=4;s++){var xx=x+d[0]*s,yy=y+d[1]*s;if(inb(xx,yy)&&b[yy*N+xx]===p)c++;else break;}
-      for(var s2=1;s2<=4;s2++){var xx2=x-d[0]*s2,yy2=y-d[1]*s2;if(inb(xx2,yy2)&&b[yy2*N+xx2]===p)c++;else break;}
-      if(c>=5) win._w=true;
-    });
-    return win._w;
+    for (var d = 0; d < DIRS.length; d++) {
+      var c = 1, dx = DIRS[d][0], dy = DIRS[d][1];
+      [[dx, dy], [-dx, -dy]].forEach(function (dir) {
+        for (var s = 1; s <= 4; s++) {
+          var xx = x + dir[0] * s, yy = y + dir[1] * s;
+          if (inb(xx, yy) && b[yy * N + xx] === p) c++; else break;
+        }
+      });
+      if (c >= 5) return true;
+    }
+    return false;
   }
   K.register('gomoku', {
-    name:'五子棋', icon:'⚫', span:5, rowSpan:5,
-    diffs:[{v:'easy',n:'简单'},{v:'normal',n:'普通'},{v:'hard',n:'困难'}], defaultDiff:'normal',
-    scoreLabel:function(n){ return n+' 手'; },
-    create:function(){ return { board:board(), moves:0, over:false, result:'' }; },
-    view:function(id,s){
-      var cells='';
-      for(var i=0;i<N*N;i++){ var v=s.board[i]; var piece=v===1?'●':(v===2?'○':''); var col=v===1?'#1f2a44':(v===2?'#e8eef7':'');
-        cells+='<button type="button" class="ogG-cell" data-oga="put" data-oga-val="'+i+'" style="color:'+col+'" '+(v||s.over?'data-dis="1"':'')+'>'+piece+'</button>'; }
-      var h='<div class="ogG"><div class="ogG-tip">你执 ● 黑先手 · '+(s.over?K.esc(s.result):'点击交叉点落子')+'</div>'+
-        '<div class="ogG-board">'+cells+'</div></div>';
-      return h;
-    },
-    act:function(id,act,val,kit){
-      if(act!=='put'||val==null)return;
-      win._w=false;
-      var s=kit.load('gomoku',id,null); if(!s||s.over)return;
-      var i=parseInt(val,10); if(isNaN(i)||s.board[i])return;
-      s.board[i]=1; s.moves++;
-      var x=i%N, y=Math.floor(i/N);
-      if(win(s.board,x,y,1)){ s.over=true; s.result='🎉 你赢了！'; kit.record('gomoku',id,{score:s.moves,result:'胜利',diff:s.diff},true); kit.save('gomoku',id,s); return; }
-      // 人机
-      var diff=kit.getDiff('gomoku',id,'normal');
-      var m=ai(s.board,diff);
-      if(m){ s.board[m.y*N+m.x]=2; s.moves++;
-        win._w=false;
-        if(win(s.board,m.x,m.y,2)){ s.over=true; s.result='💻 电脑赢了'; kit.record('gomoku',id,{score:s.moves,result:'落败',diff:s.diff},true); }
+    name: '五子棋', icon: '⚫', span: 5, rowSpan: 5, undoable: true,
+    diffs: [{ v: 'easy', n: '简单', desc: '贪心随机落子，适合练手' }, { v: 'normal', n: '普通', desc: '2 层搜索，会进攻也会防守' }, { v: 'hard', n: '困难', desc: '3 层搜索 + 剪枝，尽量堵住你的连五' }],
+    defaultDiff: 'normal', diffDesc: '切换难度会开始新的一局。',
+    scoreLabel: function (n) { return n + ' 手'; }, lowerBetter: true,
+    create: function () { return { board: board(), moves: 0, over: false, result: '', recorded: false, last: -1, hist: [] }; },
+    view: function (id, s) {
+      var cells = '';
+      for (var i = 0; i < N * N; i++) {
+        var v = s.board[i];
+        var piece = v === 1 ? '●' : (v === 2 ? '○' : '');
+        var col = v === 1 ? '#1f2a44' : (v === 2 ? '#e8eef7' : '');
+        var cls = 'ogG-cell' + (s.last === i ? ' last' : '') + (v || s.over ? ' used' : '');
+        cells += '<button type="button" class="' + cls + '" data-oga="put" data-oga-val="' + i + '" style="color:' + col + '">' + piece + '</button>';
       }
-      if(!s.over && s.moves>=N*N){ s.over=true; s.result='平局'; kit.record('gomoku',id,{score:s.moves,result:'平局',diff:s.diff},true); }
-      kit.save('gomoku',id,s);
+      var tail = s.hist && s.hist.length ? ' · 最近 ' + s.hist.slice(-6).map(function (j) { return String.fromCharCode(65 + j % N) + (Math.floor(j / N) + 1); }).join(' ') : '';
+      return '<div class="ogG"><div class="ogG-tip">你执 ● 黑先 · ' + (s.over ? K.esc(s.result) : '点交叉点落子') + tail + '</div>' +
+        '<div class="ogG-board">' + cells + '</div></div>';
+    },
+    act: function (id, act, val, kit) {
+      if (act !== 'put' || val == null) return;
+      var s = kit.load('gomoku', id, null); if (!s || s.over) return;
+      var i = parseInt(val, 10);
+      if (isNaN(i) || i < 0 || i >= N * N || s.board[i]) return;
+      s.board[i] = 1; s.moves++; s.last = i; s.hist = s.hist || []; s.hist.push(i);
+      var x = i % N, y = Math.floor(i / N);
+      if (win(s.board, x, y, 1)) { kit.finish('gomoku', id, s, '🎉 你赢了！', s.moves, '难度 ' + s.diff, true); return; }
+      var m = ai(s.board, kit.getDiff('gomoku', id, 'normal'));
+      if (m) {
+        s.board[m.i] = 2; s.moves++; s.last = m.i; s.hist.push(m.i);
+        if (win(s.board, m.x, m.y, 2)) { kit.finish('gomoku', id, s, '💻 电脑赢了', s.moves, '难度 ' + s.diff, false); return; }
+      }
+      if (s.moves >= N * N) { kit.finish('gomoku', id, s, '平局', s.moves, '棋盘已满', false); return; }
+      kit.save('gomoku', id, s);
+    },
+    undo: function (id, kit) {
+      var s = kit.load('gomoku', id, null);
+      if (!s || !s.hist || !s.hist.length) return;
+      var times = s.hist.length >= 2 ? 2 : 1;
+      for (var k = 0; k < times; k++) {
+        var i = s.hist.pop();
+        if (i != null) { s.board[i] = 0; s.moves = Math.max(0, s.moves - 1); }
+      }
+      s.last = s.hist.length ? s.hist[s.hist.length - 1] : -1;
+      s.over = false; s.result = ''; s.recorded = false;
+      kit.save('gomoku', id, s);
     }
   });
 })();
