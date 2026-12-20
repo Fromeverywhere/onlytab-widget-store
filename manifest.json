@@ -1,28 +1,51 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "1.0.1",
+  "version": "2.0.0",
   "updated": "2026-12-20",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
   "widgets": [
     {
       "type": "ot-game-core",
-      "name": "小游戏运行库",
+      "name": "OnlyTab 小游戏运行库",
+      "version": "2.0.0",
       "kind": "core",
-      "version": "1.0.1",
       "file": "core/ot-game-kit.js",
-      "desc": "所有小游戏共用的缓存/难度/历史/人机引擎与自适应缩放，安装游戏时自动安装。",
-      "author": "OnlyTab"
+      "desc": "存档/难度/历史弹窗/自适应缩放共享库"
+    },
+    {
+      "type": "chess-engine",
+      "name": "国际象棋规则引擎",
+      "version": "1.0.0",
+      "kind": "core",
+      "file": "core/chess-0.12.0.js",
+      "desc": "chess.js 0.12.0 (BSD-2-Clause)，完整国际象棋规则"
+    },
+    {
+      "type": "xiangqi-engine",
+      "name": "中国象棋规则引擎",
+      "version": "1.0.0",
+      "kind": "core",
+      "file": "core/xiangqi-engine.js",
+      "desc": "xiangqi.js (BSD-2-Clause)，完整中国象棋规则"
+    },
+    {
+      "type": "card-engine",
+      "name": "扑克牌型引擎",
+      "version": "1.0.0",
+      "kind": "core",
+      "file": "core/card-engine.js",
+      "desc": "掼蛋/双扣牌型识别与比牌"
     },
     {
       "type": "game2048",
       "name": "2048",
       "kind": "widget",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "category": "games",
       "icon": "🔢",
       "file": "widgets/game2048.js",
-      "desc": "经典数字合并游戏，支持 4×4/5×5 难度、自动存档、历史与最高分。",
+      "desc": "数字合并经典游戏，支持 4×4/5×5、键盘/滑动、目标分可继续玩",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -33,11 +56,11 @@
       "type": "gomoku",
       "name": "五子棋",
       "kind": "widget",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "category": "games",
       "icon": "⚫",
       "file": "widgets/gomoku.js",
-      "desc": "五子连珠，三档难度人机对战，落子自动存档、可续局。",
+      "desc": "15 路五子棋，三档搜索 AI、悔棋、落子记录与连五判定",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -48,14 +71,15 @@
       "type": "xiangqi",
       "name": "中国象棋",
       "kind": "widget",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "category": "games",
       "icon": "♟️",
       "file": "widgets/xiangqi.js",
-      "desc": "完整中国象棋规则，人机对战，难度可选、对局存档与历史。",
+      "desc": "中国象棋，完整规则引擎（将军/将死/困毙）、三档 AI、悔棋",
       "author": "OnlyTab",
       "requires": [
-        "ot-game-core"
+        "ot-game-core",
+        "xiangqi-engine"
       ],
       "shot": "shots/xiangqi.webp"
     },
@@ -63,14 +87,15 @@
       "type": "chess",
       "name": "国际象棋",
       "kind": "widget",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "category": "games",
       "icon": "♜",
       "file": "widgets/chess.js",
-      "desc": "国际象棋，人机对战，三档难度、自动存档与历史记录。",
+      "desc": "国际象棋，完整规则（易位/过路兵/升变/将死）、三档 AI、悔棋",
       "author": "OnlyTab",
       "requires": [
-        "ot-game-core"
+        "ot-game-core",
+        "chess-engine"
       ],
       "shot": "shots/chess.webp"
     },
@@ -78,14 +103,15 @@
       "type": "guandan",
       "name": "掼蛋",
       "kind": "widget",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "category": "games",
       "icon": "🃏",
       "file": "widgets/guandan.js",
-      "desc": "掼蛋出牌练习，合理随机人机配合，牌局存档与计分。",
+      "desc": "简化掼蛋，点选牌出牌、三带二/同花顺/炸弹、提示与三档 AI",
       "author": "OnlyTab",
       "requires": [
-        "ot-game-core"
+        "ot-game-core",
+        "card-engine"
       ],
       "shot": "shots/guandan.webp"
     },
@@ -93,11 +119,11 @@
       "type": "checkers",
       "name": "跳棋",
       "kind": "widget",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "category": "games",
       "icon": "🔴",
       "file": "widgets/checkers.js",
-      "desc": "中国跳棋，人机对战，难度可选、对局自动存档。",
+      "desc": "中国跳棋，六向连跳、目标三角评估 AI、悔棋与高亮落点",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -108,14 +134,15 @@
       "type": "shuangkou",
       "name": "双扣",
       "kind": "widget",
-      "version": "1.0.1",
+      "version": "2.0.0",
       "category": "games",
       "icon": "🂡",
       "file": "widgets/shuangkou.js",
-      "desc": "双扣出牌练习，合理随机人机，牌局存档与计分。",
+      "desc": "简化双扣，点选牌出牌、连对/炸弹/王炸、提示与三档 AI",
       "author": "OnlyTab",
       "requires": [
-        "ot-game-core"
+        "ot-game-core",
+        "card-engine"
       ],
       "shot": "shots/shuangkou.webp"
     }
