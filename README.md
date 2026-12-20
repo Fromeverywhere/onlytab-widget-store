@@ -16,6 +16,7 @@ widgets/chess.js           # 国际象棋
 widgets/guandan.js         # 掼蛋
 widgets/checkers.js        # 跳棋
 widgets/shuangkou.js       # 双扣
+shots/*.webp               # 组件截图（商城卡片 / 安装后展示）
 ```
 
 ## 已上架组件
