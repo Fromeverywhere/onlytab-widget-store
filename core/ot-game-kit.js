@@ -54,7 +54,14 @@
   };
 
   // ---------- 存储 ----------
-  function key(type, id, suffix) { return PFX + type + '_' + id + (suffix ? '_' + suffix : ''); }
+  function scope() {
+    try {
+      var u = window.SCOPE_TAG || 'guest';
+      var p = (window.PAGE && window.PAGE.id) || '';
+      return String(u) + '@' + (p || 'p1');
+    } catch (e) { return 'guest@p1'; }
+  }
+  function key(type, id, suffix) { return PFX + scope() + '_' + type + '_' + id + (suffix ? '_' + suffix : ''); }
   K.load = function (type, id, def) {
     try { var s = localStorage.getItem(key(type, id)); return s ? JSON.parse(s) : def; }
     catch (e) { return def; }
