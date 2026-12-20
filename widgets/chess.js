@@ -1,77 +1,134 @@
-/* 国际象棋 —— OnlyTab 小游戏组件 (商城版)
- * 8×8 棋盘，标准走子规则（含吃过路兵略、升变），局面评估+加权随机人机。
- * 白方(1)玩家在下，黑方(2)电脑在上。吃掉王即胜。 */
+/* 国际象棋 —— OnlyTab 小游戏组件 (v2.0.0)
+ * 规则引擎：BSD-2-Clause 开源项目 jhlywa/chess.js 0.12.0（vendor 于 core/chess-0.12.0.js），
+ * 完整支持合法走子、王车易位、吃过路兵、升变、将军 / 将死 / 逼和判定。
+ * 本文件负责界面、人机（按难度调搜索深度）、存档、悔棋、历史与最高分。 */
 (function () {
   'use strict';
   var K = window.OTGameKit; if (!K) return;
-  var N=8, VAL={K:10000,Q:900,R:500,B:330,N:320,P:100};
-  function init(){var b=[];for(var i=0;i<64;i++)b.push('');
-    var back=['R','N','B','Q','K','B','N','R'];
-    for(var x=0;x<N;x++){b[x]=back[x].toLowerCase();b[(N-1)*N+x]=back[x];b[N+x]='p';b[(N-2)*N+x]='P';}
-    return b;}
-  function inb(x,y){return x>=0&&y>=0&&x<N&&y<N;}
-  function side(pc){return !pc?'':(pc===pc.toUpperCase()?1:2);}
-  function isK(pc){return pc&&pc.toUpperCase()==='K';}
-  function gen(b,x,y){
-    var pc=b[y*N+x];if(!pc)return [];var s=side(pc),t=pc.toUpperCase(),res=[];
-    function add(nx,ny){if(!inb(nx,ny))return;var q=b[ny*N+nx];if(!q||side(q)!==s)res.push({x:nx,y:ny});}
-    if(t==='K'){[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(d){add(x+d[0],y+d[1]);});}
-    else if(t==='N'){[[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]].forEach(function(d){add(x+d[0],y+d[1]);});}
-    else if(t==='P'){
-      var f=s===1?-1:1, start=s===1?N-2:1;
-      if(inb(x,y+f)&&!b[(y+f)*N+x]){add(x,y+f);if(y===start&&!b[(y+2*f)*N+x])add(x,y+2*f);}
-      [-1,1].forEach(function(dx){var nx=x+dx,ny=y+f;if(inb(nx,ny)&&b[ny*N+nx]&&side(b[ny*N+nx])!==s)add(nx,ny);});
-    } else {
-      var dirs=[];
-      if(t==='B')dirs=[[1,1],[1,-1],[-1,1],[-1,-1]];
-      if(t==='R')dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-      if(t==='Q')dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-      dirs.forEach(function(d){for(var k=1;k<8;k++){var nx=x+d[0]*k,ny=y+d[1]*k;if(!inb(nx,ny))break;var q=b[ny*N+nx];
-        if(!q)res.push({x:nx,y:ny});else{if(side(q)!==s)res.push({x:nx,y:ny});break;}}});
+  var CH = window.Chess;
+  var GLYPH = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙', k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+  var VAL = { k: 10000, q: 900, r: 500, b: 330, n: 320, p: 100 };
+  var START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  function game(fen) { return new CH(fen || START); }
+  function idx(x, y) { return y * 8 + x; }
+  function xy(i) { return { x: i % 8, y: Math.floor(i / 8) }; }
+  function evalBoard(c) {
+    var b = c.board(), v = 0;
+    for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) {
+      var p = b[y][x]; if (!p) continue;
+      var val = VAL[p.type] || 0;
+      if (p.type === 'p') val += (p.color === 'w' ? (7 - y) : y) * 8;
+      if (p.type === 'n' || p.type === 'b') val += (4 - Math.abs(3.5 - x)) * 4 + (4 - Math.abs(3.5 - y)) * 4;
+      v += (p.color === 'w' ? 1 : -1) * val;
     }
-    return res;
+    return v;
   }
-  function evalb(b,s){var v=0;for(var i=0;i<b.length;i++){var pc=b[i];if(!pc)continue;v+=(side(pc)===s?1:-1)*VAL[pc.toUpperCase()];}return v;}
-  function promote(pc){ // 升后
-    if(pc&&pc.toUpperCase()==='P'){var y=0;return pc===pc.toUpperCase()?'Q':'q';}return pc;
+  function legal(c) { return c.moves({ verbose: true }) || []; }
+  function doMove(c, m) {
+    if (m.flags && m.flags.indexOf('p') > -1) return c.move({ from: m.from, to: m.to, promotion: 'q' });
+    return c.move({ from: m.from, to: m.to });
   }
-  function ai(b,level){
-    var cands=[];
-    for(var i=0;i<b.length;i++){if(side(b[i])!==2)continue;var x=i%N,y=Math.floor(i/N);
-      gen(b,x,y).forEach(function(m){var nb=b.slice();var cap=nb[m.y*N+m.x];var mv=nb[y*N+x];nb[m.y*N+m.x]=promote(mv);nb[y*N+x]='';
-        if(isK(cap))return;var sc=evalb(nb,2)+(cap?VAL[cap.toUpperCase()]*0.4:0);cands.push({i:i,m:m,score:sc});});}
-    if(!cands.length)return null;
-    var topN=level==='hard'?2:(level==='normal'?4:9),jit=level==='hard'?0.12:(level==='normal'?0.4:0.8);
-    return K.weightedTop(cands,topN,jit);
+  function pickMove(c, level) {
+    var ms = legal(c);
+    if (!ms.length) return null;
+    var scored = ms.map(function (m) {
+      var n = game(c.fen()); doMove(n, m);
+      var score = evalBoard(n);
+      if (m.flags && m.flags.indexOf('c') > -1) score += 30;
+      return { m: m, score: score };
+    });
+    if (level === 'hard') {
+      scored.sort(function (a, b) { return b.score - a.score; });
+      scored = scored.slice(0, 8);
+      scored.forEach(function (c2) {
+        var n = game(c.fen()); doMove(n, c2.m);
+        var opp = legal(n);
+        if (opp.length) {
+          var worst = Infinity;
+          opp.slice(0, 8).forEach(function (om) {
+            var oq = game(n.fen()); doMove(oq, om);
+            var v = evalBoard(oq); if (v < worst) worst = v;
+          });
+          if (worst !== Infinity) c2.score = c2.score * 0.6 + worst * 0.4;
+        }
+      });
+    }
+    var topN = level === 'hard' ? 2 : (level === 'normal' ? 5 : 12);
+    var jitter = level === 'hard' ? 0.12 : (level === 'normal' ? 0.42 : 0.85);
+    var pick = K.weightedTop(scored, topN, jitter);
+    return pick && pick.m;
   }
-  function glyph(pc){var m={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};return m[pc]||'';}
-  K.register('chess',{
-    name:'国际象棋',icon:'♜',span:5,rowSpan:6,
-    diffs:[{v:'easy',n:'简单'},{v:'normal',n:'普通'},{v:'hard',n:'困难'}],defaultDiff:'normal',
-    scoreLabel:function(n){return n+' 步';},
-    create:function(){return {board:init(),steps:0,over:false,result:'',sel:-1};},
-    view:function(id,s){
-      var cells='';
-      for(var y=0;y<N;y++)for(var x=0;x<N;x++){var i=y*N+x,pc=s.board[i],dark=(x+y)%2===1;
-        cells+='<button type="button" class="ogCh-cell '+((dark)?'dark':'')+(s.sel===i?' sel':'')+'" data-oga="'+(s.sel===i?'dest':'pick')+'" data-oga-val="'+i+'">'+
-          '<span style="color:'+(side(pc)===1?'#f8fafc':'#0f172a')+'">'+glyph(pc)+'</span></button>';}
-      return '<div class="ogCh"><div class="ogG-tip">你执白先 · '+(s.over?K.esc(s.result):(s.sel>=0?'选目标格':'点白子'))+'</div>'+
-        '<div class="ogCh-board">'+cells+'</div></div>';
-    },
-    act:function(id,act,val,kit){
-      var s=kit.load('chess',id,null);if(!s||s.over)return;var i=parseInt(val,10);if(isNaN(i))return;
-      if(act==='pick'){if(side(s.board[i])!==1)return;s.sel=i;kit.save('chess',id,s);return;}
-      if(act==='dest'){
-        if(s.sel<0)return;var sx=s.sel%N,sy=Math.floor(s.sel/N),tx=i%N,ty=Math.floor(i/N);
-        var ok=gen(s.board,sx,sy).some(function(m){return m.x===tx&&m.y===ty;});if(!ok)return;
-        var cap=s.board[i];s.board[i]=promote(s.board[s.sel]);s.board[s.sel]='';s.sel=-1;s.steps++;
-        if(isK(cap)){s.over=true;s.result='🎉 你赢了！';kit.record('chess',id,{score:s.steps,result:'胜利',diff:s.diff},true);kit.save('chess',id,s);return;}
-        var m=ai(s.board,kit.getDiff('chess',id,'normal'));
-        if(m){var cap2=s.board[m.m.y*N+m.m.x];s.board[m.m.y*N+m.m.x]=promote(s.board[m.i]);s.board[m.i]='';s.steps++;
-          if(isK(cap2)){s.over=true;s.result='💻 电脑赢了';kit.record('chess',id,{score:s.steps,result:'落败',diff:s.diff},true);}}
-        if(!s.over&&s.steps>300){s.over=true;s.result='和棋';kit.record('chess',id,{score:s.steps,result:'和棋',diff:s.diff},true);}
-        kit.save('chess',id,s);
+  K.register('chess', {
+    name: '国际象棋', icon: '♜', span: 5, rowSpan: 6, undoable: true,
+    diffs: [{ v: 'easy', n: '简单', desc: '随机性较强，适合熟悉棋子走法' }, { v: 'normal', n: '普通', desc: '按子力与位置评估走子' }, { v: 'hard', n: '困难', desc: '多想一步，会考虑你的反击' }],
+    defaultDiff: 'normal', diffDesc: '切换难度会开始新的一局。',
+    scoreLabel: function (n) { return n + ' 步'; }, lowerBetter: true,
+    create: function () { return { fen: START, steps: 0, over: false, result: '', recorded: false, sel: -1, hist: [] }; },
+    view: function (id, s) {
+      var c = game(s.fen), b = c.board();
+      var legalSet = {};
+      if (s.sel >= 0) {
+        var sx = s.sel % 8, sy = Math.floor(s.sel / 8);
+        var fromName = String.fromCharCode(97 + sx) + (8 - sy);
+        if (b[sy][sx]) legal(c).forEach(function (m) { if (m.from === fromName) legalSet[m.to] = 1; });
       }
+      var cells = '';
+      for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) {
+        var i = idx(x, y), p = b[y][x];
+        var name = String.fromCharCode(97 + x) + (8 - y);
+        var cls = 'ogCh-cell' + ((x + y) % 2 === 1 ? ' dark' : '') + (s.sel === i ? ' sel' : '') + (legalSet[name] ? ' dest' : '');
+        var color = p && p.color === 'w' ? '#f8fafc' : '#0f172a';
+        cells += '<button type="button" class="' + cls + '" data-oga="' + (s.sel === i ? 'cancel' : (p && p.color === 'w' ? 'pick' : 'dest')) + '" data-oga-val="' + i + '">' +
+          '<span style="color:' + color + '">' + (p ? GLYPH[p.type] : '') + '</span></button>';
+      }
+      var tip = c.in_check() ? '将军！' : '';
+      return '<div class="ogCh"><div class="ogG-tip">你执白先 · ' + (s.over ? K.esc(s.result) : (tip || (s.sel >= 0 ? '选目标格' : '点白子')) ) + ' · ' + s.steps + ' 步</div>' +
+        '<div class="ogCh-board">' + cells + '</div></div>';
+    },
+    act: function (id, act, val, kit) {
+      var s = kit.load('chess', id, null); if (!s || s.over) return;
+      var i = parseInt(val, 10); if (isNaN(i)) return;
+      if (act === 'cancel') { s.sel = -1; kit.save('chess', id, s); return; }
+      var c = game(s.fen), pos = xy(i), cell = c.board()[pos.y][pos.x];
+      var name = String.fromCharCode(97 + pos.x) + (8 - pos.y);
+      if (act === 'pick') {
+        if (cell && cell.color === 'w') { s.sel = i; kit.save('chess', id, s); }
+        return;
+      }
+      if (act !== 'dest' || s.sel < 0) return;
+      var fromPos = xy(s.sel);
+      var fromCell = c.board()[fromPos.y][fromPos.x];
+      if (!fromCell) return;
+      var fromName = String.fromCharCode(97 + fromPos.x) + (8 - fromPos.y);
+      var ms = legal(c).filter(function (m) { return m.from === fromName && m.to === name; });
+      if (!ms.length) return;
+      s.hist = s.hist || []; s.hist.push(s.fen);
+      if (s.hist.length > 80) s.hist.shift();
+      doMove(c, ms[0]); s.fen = c.fen(); s.sel = -1; s.steps++;
+      if (c.game_over()) {
+        var result = c.in_checkmate() ? '🎉 你赢了！' : (c.in_stalemate() ? '和棋（逼和）' : '和棋');
+        kit.finish('chess', id, s, result, s.steps, '难度 ' + s.diff, c.in_checkmate());
+        return;
+      }
+      var m = pickMove(c, kit.getDiff('chess', id, 'normal'));
+      if (m) {
+        doMove(c, m); s.fen = c.fen(); s.steps++;
+        if (c.game_over()) {
+          var r2 = c.in_checkmate() ? '💻 电脑赢了' : (c.in_stalemate() ? '和棋（逼和）' : '和棋');
+          kit.finish('chess', id, s, r2, s.steps, '难度 ' + s.diff, false);
+          return;
+        }
+      }
+      if (s.steps > 300) { kit.finish('chess', id, s, '和棋（步数上限）', s.steps, '', false); return; }
+      kit.save('chess', id, s);
+    },
+    undo: function (id, kit) {
+      var s = kit.load('chess', id, null);
+      if (!s || !s.hist || !s.hist.length) return;
+      s.fen = s.hist.pop();
+      s.steps = Math.max(0, s.steps - 2);
+      s.sel = -1; s.over = false; s.result = ''; s.recorded = false;
+      kit.save('chess', id, s);
     }
   });
 })();
