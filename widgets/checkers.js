@@ -1,79 +1,142 @@
-/* 跳棋 —— OnlyTab 小游戏组件 (商城版)
- * 采用「跳吃」规则变体：单步斜走一格，或跳过相邻棋子落到空格，可连跳；
- * 先把全部棋子走到对方底线者胜。人机用评估+加权随机。 */
+/* 跳棋（中国跳棋）—— OnlyTab 小游戏组件 (v2.0.0)
+ * 棋盘坐标与走法参考 MIT 项目 fishenal/chineseChecker（9×9 菱形映射、六向跳跃），
+ * AI 改为按目标三角距离评估 + 一层对手回应，支持难度 / 悔棋 / 历史 / 最高分。
+ * 规则：单步走到相邻空位，或跳过相邻棋子落到其后空位（可连跳）；先把 10 枚棋子
+ * 全部送进对面三角者胜。 */
 (function () {
   'use strict';
   var K = window.OTGameKit; if (!K) return;
-  var N = 8;
-  function initBoard(){
-    var b=[]; for(var i=0;i<N*N;i++)b.push(0);
-    // 玩家(1)在底部两行，电脑(2)在顶部两行
-    for(var x=0;x<N;x++){
-      b[(N-2)*N+x]=1; b[(N-1)*N+x]=1;
-      b[x]=2; b[N+x]=2;
-    }
+  var W = 9, TOTAL = W * W;
+  var P1 = [0, 1, 2, 3, 9, 10, 11, 18, 19, 27];
+  var P2 = [53, 61, 62, 69, 70, 71, 77, 78, 79, 80];
+  function init() {
+    var b = [];
+    for (var i = 0; i < TOTAL; i++) b.push(0);
+    P1.forEach(function (i) { b[i] = 1; });
+    P2.forEach(function (i) { b[i] = 2; });
     return b;
   }
-  function inb(x,y){return x>=0&&y>=0&&x<N&&y<N;}
-  function movesFor(b,x,y,p){
-    var res=[];
-    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-    // 单步
-    dirs.forEach(function(d){var nx=x+d[0],ny=y+d[1];if(inb(nx,ny)&&!b[ny*N+nx])res.push({x:nx,y:ny,cap:false});});
-    // 跳
-    dirs.forEach(function(d){var mx=x+d[0],my=y+d[1],nx=x+2*d[0],ny=y+2*d[1];
-      if(inb(nx,ny)&&b[my*N+mx]&&!b[ny*N+nx])res.push({x:nx,y:ny,cap:true});});
-    return res;
+  function neighbors(i) {
+    var x = i % W, y = Math.floor(i / W), out = [];
+    [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1], [x + 1, y - 1], [x - 1, y + 1]].forEach(function (p) {
+      if (p[0] >= 0 && p[0] < W && p[1] >= 0 && p[1] < W) out.push(p[1] * W + p[0]);
+    });
+    return out;
   }
-  function evaluate(b,p){
-    var s=0;
-    for(var i=0;i<b.length;i++){ if(b[i]===p){var y=Math.floor(i/N); s+=(p===1?y:(N-1-y)); } }
-    return s;
+  function jumpLand(cur, mid) {
+    var dx = (mid % W) - (cur % W), dy = Math.floor(mid / W) - Math.floor(cur / W);
+    var lx = (mid % W) + dx, ly = Math.floor(mid / W) + dy;
+    if (lx < 0 || lx >= W || ly < 0 || ly >= W) return -1;
+    return ly * W + lx;
   }
-  function ai(b,level){
-    var cands=[];
-    for(var i=0;i<b.length;i++){ if(b[i]!==2)continue; var x=i%N,y=Math.floor(i/N);
-      movesFor(b,x,y,2).forEach(function(m){ var nb=b.slice(); nb[y*N+x]=0; nb[m.y*N+m.x]=2;
-        var sc=evaluate(nb,2)+(m.cap?3:0); cands.push({i:i,m:m,score:sc}); }); }
-    if(!cands.length)return null;
-    var topN=level==='hard'?2:(level==='normal'?5:10);
-    var jitter=level==='hard'?0.12:(level==='normal'?0.4:0.8);
-    return K.weightedTop(cands,topN,jitter);
+  function movesFor(b, from) {
+    var simple = [], jumps = [], seen = {}, q = [from];
+    seen[from] = 1;
+    neighbors(from).forEach(function (n) { if (!b[n]) simple.push(n); });
+    while (q.length) {
+      var cur = q.shift();
+      neighbors(cur).forEach(function (mid) {
+        if (!b[mid]) return;
+        var land = jumpLand(cur, mid);
+        if (land >= 0 && !b[land] && !seen[land]) { seen[land] = 1; jumps.push(land); q.push(land); }
+      });
+    }
+    return { simple: simple, jumps: jumps, all: simple.concat(jumps) };
   }
-  function checkWin(b,p){
-    var target = p===1?0:(N-1);
-    for(var x=0;x<N;x++){ var idx=p===1?x:(target*N+x); if(b[idx]!==p)return false; }
-    // 要求对方底线全为我方棋子
-    return true;
+  function dist(i, targets) {
+    var x = i % W, y = Math.floor(i / W), best = 99;
+    targets.forEach(function (t) {
+      var dx = Math.abs((t % W) - x), dy = Math.abs(Math.floor(t / W) - y);
+      var d = (dx + dy + Math.abs(dx - dy)) / 2;
+      if (d < best) best = d;
+    });
+    return best;
   }
-  K.register('checkers',{
-    name:'跳棋',icon:'🔴',span:5,rowSpan:5,
-    diffs:[{v:'easy',n:'简单'},{v:'normal',n:'普通'},{v:'hard',n:'困难'}],defaultDiff:'normal',
-    scoreLabel:function(n){return n+' 步';},
-    create:function(){return {board:initBoard(),steps:0,over:false,result:'',sel:-1};},
-    view:function(id,s){
-      var cells='';
-      for(var i=0;i<N*N;i++){var v=s.board[i]; var bg=v===1?'#ef4444':(v===2?'#3b82f6':'rgba(127,158,199,.14)');
-        var pk=v===1?'●':(v===2?'●':''); var pc=v===2?'#fff':'#fff';
-        cells+='<button type="button" class="ogC-cell'+(s.sel===i?' sel':'')+'" data-oga="'+(s.sel===i?'dest':'pick')+'" data-oga-val="'+i+'">'+
-          '<span class="ogC-piece" style="background:'+bg+';color:'+pc+'">'+pk+'</span></button>';}
-      return '<div class="ogC"><div class="ogG-tip">你 ● 红方先 · '+(s.over?K.esc(s.result):'点棋子再点目标格（单步/跳吃）')+'</div>'+
-        '<div class="ogC-board">'+cells+'</div></div>';
-    },
-    act:function(id,act,val,kit){
-      var s=kit.load('checkers',id,null); if(!s||s.over)return; var i=parseInt(val,10); if(isNaN(i))return;
-      if(act==='pick'){ if(s.board[i]!==1)return; s.sel=i; kit.save('checkers',id,s); return; }
-      if(act==='dest'){
-        if(s.sel<0)return; var sx=s.sel%N,sy=Math.floor(s.sel/N),tx=i%N,ty=Math.floor(i/N);
-        var ok=movesFor(s.board,sx,sy,1).some(function(m){return m.x===tx&&m.y===ty;});
-        if(!ok)return;
-        s.board[s.sel]=0; s.board[i]=1; s.sel=-1; s.steps++;
-        if(checkWin(s.board,1)){s.over=true;s.result='🎉 你赢了！';kit.record('checkers',id,{score:s.steps,result:'胜利',diff:s.diff},true);kit.save('checkers',id,s);return;}
-        var m=ai(s.board,kit.getDiff('checkers',id,'normal'));
-        if(m){s.board[m.i]=0;s.board[m.m.y*N+m.m.x]=2;s.steps++;
-          if(checkWin(s.board,2)){s.over=true;s.result='💻 电脑赢了';kit.record('checkers',id,{score:s.steps,result:'落败',diff:s.diff},true);}}
-        kit.save('checkers',id,s);
+  function evalBoard(b, p) {
+    var dest = p === 1 ? P2 : P1, v = 0;
+    for (var i = 0; i < TOTAL; i++) if (b[i] === p) v -= dist(i, dest) * 10;
+    return v;
+  }
+  function won(b, p) {
+    var dest = p === 1 ? P2 : P1;
+    return dest.every(function (i) { return b[i] === p; });
+  }
+  function ai(b, level) {
+    var p = 2, dest = P1, all = [];
+    for (var i = 0; i < TOTAL; i++) {
+      if (b[i] !== p) continue;
+      var m = movesFor(b, i), old = dist(i, dest);
+      m.all.forEach(function (to) {
+        var nb = b.slice(); nb[i] = 0; nb[to] = p;
+        var score = (old - dist(to, dest)) * 12 + (m.jumps.indexOf(to) > -1 ? 3 : 0) + evalBoard(nb, p) * 0.08;
+        all.push({ from: i, to: to, board: nb, score: score });
+      });
+    }
+    if (!all.length) return null;
+    all.sort(function (a, c) { return c.score - a.score; });
+    if (level === 'hard') {
+      all.slice(0, 8).forEach(function (c) {
+        var opp = 0;
+        for (var k = 0; k < TOTAL; k++) {
+          if (c.board[k] !== 1) continue;
+          var om = movesFor(c.board, k), od = dist(k, P2);
+          om.all.forEach(function (to) {
+            var nb = c.board.slice(); nb[k] = 0; nb[to] = 1;
+            var gain = od - dist(to, P2);
+            if (gain > opp) opp = gain;
+          });
+        }
+        c.score -= opp * 3;
+      });
+      all.sort(function (a, c) { return c.score - a.score; });
+    }
+    var topN = level === 'hard' ? 2 : (level === 'normal' ? 6 : 14);
+    var jitter = level === 'hard' ? 0.12 : (level === 'normal' ? 0.42 : 0.85);
+    return K.weightedTop(all, topN, jitter);
+  }
+  K.register('checkers', {
+    name: '跳棋', icon: '🔴', span: 5, rowSpan: 5, undoable: true,
+    diffs: [{ v: 'easy', n: '简单', desc: '随机性较强，适合熟悉规则' }, { v: 'normal', n: '普通', desc: '按目标距离评估推进' }, { v: 'hard', n: '困难', desc: '多想一步，会封堵你的路线' }],
+    defaultDiff: 'normal', diffDesc: '切换难度会开始新的一局。',
+    scoreLabel: function (n) { return n + ' 步'; }, lowerBetter: true,
+    create: function () { return { board: init(), steps: 0, over: false, result: '', recorded: false, sel: -1, hist: [] }; },
+    view: function (id, s) {
+      var legal = {};
+      if (s.sel >= 0) movesFor(s.board, s.sel).all.forEach(function (i) { legal[i] = 1; });
+      var cells = '';
+      for (var i = 0; i < TOTAL; i++) {
+        var v = s.board[i];
+        var cls = 'ogC-cell' + (s.sel === i ? ' sel' : '') + (legal[i] ? (movesFor(s.board, s.sel).jumps.indexOf(i) > -1 ? ' jump' : ' mv') : '');
+        cells += '<button type="button" class="' + cls + '" data-oga="' + (s.sel === i ? 'cancel' : (v === 1 ? 'pick' : 'dest')) + '" data-oga-val="' + i + '">' +
+          (v ? '<span class="ogC-piece ' + (v === 1 ? 'p1' : 'p2') + '"></span>' : '') + '</button>';
       }
+      return '<div class="ogC"><div class="ogG-tip">你执红 ● · ' + (s.over ? K.esc(s.result) : (s.sel >= 0 ? '选高亮空位落子' : '点自己的棋子')) + ' · ' + s.steps + ' 步</div>' +
+        '<div class="ogC-board">' + cells + '</div></div>';
+    },
+    act: function (id, act, val, kit) {
+      var s = kit.load('checkers', id, null); if (!s || s.over) return;
+      var i = parseInt(val, 10); if (isNaN(i)) return;
+      if (act === 'cancel') { s.sel = -1; kit.save('checkers', id, s); return; }
+      if (act === 'pick') { if (s.board[i] !== 1) return; s.sel = i; kit.save('checkers', id, s); return; }
+      if (act !== 'dest' || s.sel < 0) return;
+      if (movesFor(s.board, s.sel).all.indexOf(i) < 0) return;
+      s.hist = s.hist || []; s.hist.push(s.board.slice());
+      s.board[i] = 1; s.board[s.sel] = 0; s.sel = -1; s.steps++;
+      if (won(s.board, 1)) { kit.finish('checkers', id, s, '🎉 你赢了！', s.steps, '难度 ' + s.diff, true); return; }
+      var m = ai(s.board, kit.getDiff('checkers', id, 'normal'));
+      if (m) {
+        s.board[m.from] = 0; s.board[m.to] = 2; s.steps++;
+        if (won(s.board, 2)) { kit.finish('checkers', id, s, '💻 电脑赢了', s.steps, '难度 ' + s.diff, false); return; }
+      }
+      kit.save('checkers', id, s);
+    },
+    undo: function (id, kit) {
+      var s = kit.load('checkers', id, null);
+      if (!s || !s.hist || !s.hist.length) return;
+      s.board = s.hist.pop();
+      s.steps = Math.max(0, s.steps - 2);
+      s.sel = -1; s.over = false; s.result = ''; s.recorded = false;
+      kit.save('checkers', id, s);
     }
   });
 })();
