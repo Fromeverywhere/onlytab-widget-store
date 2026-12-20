@@ -112,7 +112,8 @@
       fields: [],
       render: function (w) {
         return '<div class="otgame otgame-' + type + '" data-og="' + type + '" data-ogid="' + K.esc(w.id) + '">' +
-          K.chrome(type, w.id) + '<div class="og-stage">' + K.stage(type, w.id) + '</div></div>';
+          K.chrome(type, w.id) +
+          '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, w.id) + '</div></div></div></div>';
       },
       // 不注册 onTap：左键点击交给全局事件委托，右键仍可编辑/删除
       onTap: function () {}
@@ -147,14 +148,94 @@
   K.repaint = function (type, id) {
     var root = document.querySelector('.otgame[data-og="' + type + '"][data-ogid="' + id + '"]');
     if (!root) return;
-    root.innerHTML = K.chrome(type, id) + '<div class="og-stage">' + K.stage(type, id) + '</div>';
+    root.innerHTML = K.chrome(type, id) +
+      '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, id) + '</div></div></div>';
+    scheduleFit();
   };
   K.repaintAll = function (type) {
     Array.prototype.forEach.call(document.querySelectorAll('.otgame[data-og="' + type + '"]'), function (root) {
       var id = root.getAttribute('data-ogid');
-      root.innerHTML = K.chrome(type, id) + '<div class="og-stage">' + K.stage(type, id) + '</div>';
+      root.innerHTML = K.chrome(type, id) +
+        '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, id) + '</div></div></div>';
     });
+    scheduleFit();
   };
+
+  // ---------- 自适应缩放：随组件面板 / 窗口尺寸等比缩放，尽可能完整显示 ----------
+  // 做法：游戏按固定设计尺寸布局（.og-fit 宽高由内容决定），测量自然尺寸后按
+  // min(可用宽/自然宽, 可用高/自然高) 计算缩放比例；缩到最小可读比例以下时锁定最小比例，
+  // 超出部分交给 .og-stage 滚动（即"最小尺寸"保护），不会把内容压扁或截断。
+  var fitRaf = 0, fitRO = null, fitObserved = null, fitBound = false;
+  function fitStage(stage) {
+    if (!stage || !stage.isConnected) return;
+    var box = stage.querySelector('.og-box');
+    var fit = box && box.querySelector('.og-fit');
+    if (!box || !fit) return;
+    var natW = fit.offsetWidth, natH = fit.offsetHeight;
+    if (!natW || !natH) return;
+    var availW = stage.clientWidth, availH = stage.clientHeight;
+    if (!availW || !availH) return;
+    var root = stage.parentNode;
+    var type = root && root.getAttribute ? root.getAttribute('data-og') : '';
+    var im = REG[type] || {};
+    var minS = im.minScale || 0.58;
+    var maxS = im.maxScale || 1.3;
+    var s = Math.min(availW / natW, availH / natH);
+    if (s > maxS) s = maxS;
+    if (s < minS) s = minS;
+    s = Math.floor(s * 1000) / 1000;
+    fit.style.transform = 'scale(' + s + ')';
+    box.style.width = Math.ceil(natW * s) + 'px';
+    box.style.height = Math.ceil(natH * s) + 'px';
+    stage.setAttribute('data-ogscale', String(s));
+  }
+  K.fitStage = fitStage;
+  function fitAll() {
+    var stages = document.querySelectorAll('.otgame .og-stage');
+    for (var i = 0; i < stages.length; i++) {
+      var st = stages[i];
+      if (fitRO && fitObserved && !fitObserved.has(st)) {
+        try { fitObserved.add(st); fitRO.observe(st); } catch (e) {}
+      }
+      fitStage(st);
+    }
+  }
+  K.fitAll = fitAll;
+  function scheduleFit() {
+    if (fitRaf) return;
+    fitRaf = window.requestAnimationFrame ? window.requestAnimationFrame(function () { fitRaf = 0; fitAll(); })
+      : setTimeout(function () { fitRaf = 0; fitAll(); }, 30);
+  }
+  K.scheduleFit = scheduleFit;
+  function bindFit() {
+    if (fitBound) return; fitBound = true;
+    // 尺寸变化（拖动缩放组件、窗口缩放、翻页显隐）→ 重新适配
+    if (window.ResizeObserver) {
+      fitObserved = new WeakSet();
+      fitRO = new ResizeObserver(function (entries) {
+        for (var i = 0; i < entries.length; i++) fitStage(entries[i].target);
+      });
+    }
+    // 组件节点插入 / 翻页缓存 DOM 挂回 → 发现新的 .og-stage 并适配
+    if (window.MutationObserver && document.body) {
+      try {
+        new MutationObserver(function (muts) {
+          for (var i = 0; i < muts.length; i++) {
+            var added = muts[i].addedNodes;
+            for (var j = 0; j < added.length; j++) {
+              var n = added[j];
+              if (n && n.nodeType === 1 && ((n.classList && n.classList.contains('og-stage')) || (n.querySelector && n.querySelector('.og-stage')))) {
+                scheduleFit(); return;
+              }
+            }
+          }
+        }).observe(document.body, { childList: true, subtree: true });
+      } catch (e) {}
+    }
+    window.addEventListener('resize', scheduleFit, false);
+    scheduleFit();
+  }
+  K.bindFit = bindFit;
 
   // ---------- 事件委托 ----------
   function dialog(title, html) {
@@ -224,6 +305,7 @@
   function bind() {
     if (BOUND) return; BOUND = true;
     document.addEventListener('click', handle, false);
+    bindFit();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
