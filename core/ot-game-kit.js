@@ -1,18 +1,18 @@
 /* =====================================================================
- * OTGameKit —— OnlyTab 小游戏共享运行库 (v1.0.0)
+ * OTGameKit —— OnlyTab 小游戏共享运行库 (v2.0.0)
  * 由「OnlyTab 小组件商城」提供。所有小游戏组件共用本库：
- *   - localStorage 按组件实例 id 缓存对局（关网页再开继续）
- *   - 难度 / 历史记录 / 最高分 统一读写
- *   - 事件委托 + 局部重绘（无需改动 OnlyTab 主程序）
- *   - 合理随机的人机决策工具（不固定套路）
+ *   - localStorage 按用户 + 游戏类型缓存对局（关网页再开继续）
+ *   - 难度 / 历史记录 / 最高分：原生可点击弹窗（不再把 HTML 当文本显示）
+ *   - 事件委托 + 局部重绘 + 面板自适应缩放（无需改动 OnlyTab 主程序）
+ *   - 合理随机的人机决策工具（不固定套路、不写死棋谱）
  * 加载顺序：本库必须在各游戏组件之前执行（商城安装时自动处理）。
  * ===================================================================== */
 (function () {
   'use strict';
-  if (window.OTGameKit) return;
-  var K = {};
+  if (window.OTGameKit && window.OTGameKit.version === '2.0.0') return;
+  var K = { version: '2.0.0' };
   var PFX = 'otgame_v1_';
-  var REG = {};          // type -> impl
+  var REG = {};
   var BOUND = false;
 
   // ---------- 通用工具 ----------
@@ -33,8 +33,7 @@
     function p(n) { return n < 10 ? '0' + n : '' + n; }
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   };
-  // 合理随机：从候选中按 score 排序，取前 topN 再按权重随机（topN=1 即最优）。
-  // jitter 越大越"野"，越小越"稳"。难度差异就靠调这两个参数。
+  // 从候选中按 score 排序，取前 topN 再按权重随机（topN=1 即最优）。
   K.weightedTop = function (cands, topN, jitter) {
     if (!cands || !cands.length) return null;
     var arr = cands.slice().sort(function (a, b) { return b.score - a.score; });
@@ -44,7 +43,7 @@
     var best = pool[0].score, worst = pool[pool.length - 1].score;
     var span = Math.max(1, best - worst);
     var weights = pool.map(function (c) {
-      var rel = (c.score - worst) / span;          // 0..1
+      var rel = (c.score - worst) / span;
       return Math.max(0.02, (1 - jitter) + jitter * rel);
     });
     var total = weights.reduce(function (a, b) { return a + b; }, 0);
@@ -52,17 +51,21 @@
     for (var i = 0; i < pool.length; i++) { acc += weights[i]; if (r <= acc) return pool[i]; }
     return pool[pool.length - 1];
   };
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = String(text);
+    return n;
+  }
+  K.el = el;
 
-  // ---------- 存储 ----------
-  // 存档按用户 + 游戏类型隔离：同一用户下每个小游戏共用一个档，跨页面/跨组件实例续玩。
+  // ---------- 存储：同一用户 + 游戏类型共用一档 ----------
   function scope() {
-    try { return String(window.SCOPE_TAG || 'guest'); }
-    catch (e) { return 'guest'; }
+    try { return String(window.SCOPE_TAG || 'guest'); } catch (e) { return 'guest'; }
   }
   function key(type, id, suffix) { return PFX + scope() + '_' + type + (suffix ? '_' + suffix : ''); }
   K.load = function (type, id, def) {
-    try { var s = localStorage.getItem(key(type, id)); return s ? JSON.parse(s) : def; }
-    catch (e) { return def; }
+    try { var s = localStorage.getItem(key(type, id)); return s ? JSON.parse(s) : def; } catch (e) { return def; }
   };
   K.save = function (type, id, val) {
     try { localStorage.setItem(key(type, id), JSON.stringify(val)); } catch (e) {}
@@ -71,28 +74,62 @@
     try { return localStorage.getItem(key(type, id, 'diff')) || def; } catch (e) { return def; }
   };
   K.setDiff = function (type, id, d) { try { localStorage.setItem(key(type, id, 'diff'), d); } catch (e) {} };
-  K.history = function (type, id) {
-    var v = K.load(type, id, null), h = K._hist(type, id);
-    return h;
-  };
   K._hist = function (type, id) {
     try { var s = localStorage.getItem(key(type, id, 'hist')); return s ? JSON.parse(s) : []; } catch (e) { return []; }
   };
   K.best = function (type, id) {
-    try { var v = localStorage.getItem(key(type, id, 'best')); return v == null ? null : JSON.parse(v); } catch (e) { return null; }
+    try { var v = localStorage.getItem(key(type, id, 'best')); return v == null || v === 'null' ? null : JSON.parse(v); } catch (e) { return null; }
   };
-  // 记一局：更新历史（最多 40 条）与最高分。rec = {score, result, diff, detail}
-  K.record = function (type, id, rec, higherBetter) {
+  // rec = {score, result, detail, diff, win}
+  K.record = function (type, id, rec, opts) {
+    opts = opts || {};
+    if (typeof opts === 'boolean') opts = { higherBetter: opts };
     rec = rec || {};
     rec.t = K.now();
+    rec.score = Number(rec.score) || 0;
+    rec.win = !!rec.win;
     var h = K._hist(type, id);
     h.unshift(rec);
     if (h.length > 40) h.length = 40;
     try { localStorage.setItem(key(type, id, 'hist'), JSON.stringify(h)); } catch (e) {}
     var b = K.best(type, id);
-    var better = b == null || (higherBetter === false ? Number(rec.score) < Number(b.score) : Number(rec.score) > Number(b.score));
+    var better = false;
+    if (rec.win) {
+      if (!b || !b.win) better = true;
+      else {
+        var lower = !!opts.lowerBetter;
+        better = lower ? rec.score < b.score : rec.score > b.score;
+      }
+    }
     if (better) { try { localStorage.setItem(key(type, id, 'best'), JSON.stringify(rec)); } catch (e) {} }
     return b;
+  };
+  K.clearHistory = function (type, id) {
+    try { localStorage.removeItem(key(type, id, 'hist')); localStorage.removeItem(key(type, id, 'best')); } catch (e) {}
+  };
+  K.scoreOf = function (type, r) {
+    var im = REG[type];
+    if (!r) return '—';
+    return im && im.scoreLabel ? im.scoreLabel(r.score) : String(r.score);
+  };
+  // 一局结束：统一写结果 + 记录
+  K.finish = function (type, id, s, result, score, detail, win) {
+    if (!s || s.over) return;
+    s.over = true;
+    s.result = result;
+    s.recorded = true;
+    K.record(type, id, { score: score, result: result, detail: detail || '', diff: s.diff, win: !!win },
+      { lowerBetter: !!(REG[type] && REG[type].lowerBetter) });
+    K.save(type, id, s);
+  };
+  // 中途「新局」：未结束且下了若干步，记一条「放弃」，避免历史丢失
+  K.abandon = function (type, id, s) {
+    if (!s || s.over || s.recorded) return;
+    var progress = Number(s.score) || Number(s.steps) || Number(s.moves) || 0;
+    if (!progress) return;
+    K.record(type, id, { score: progress, result: '放弃', detail: '', diff: s.diff, win: false },
+      { lowerBetter: !!(REG[type] && REG[type].lowerBetter) });
+    s.recorded = true;
   };
 
   // ---------- 注册与对外渲染 ----------
@@ -100,22 +137,19 @@
     impl.type = type;
     if (!impl.diffs) impl.diffs = [{ v: 'normal', n: '普通' }];
     if (!impl.defaultDiff) impl.defaultDiff = impl.diffs[0].v;
-    if (!impl.higherBetter) impl.higherBetter = true;
     REG[type] = impl;
-    // 注册为 OnlyTab 自定义组件
     window.OnlyTabWidgets = window.OnlyTabWidgets || [];
     window.OnlyTabWidgets.push({
       type: type,
       name: impl.name || type,
       category: 'games',
-      defaults: { span: impl.span || 5, rowSpan: impl.rowSpan || 4, style: {} },
+      defaults: { span: impl.span || 5, rowSpan: impl.rowSpan || 5, style: {} },
       fields: [],
       render: function (w) {
         return '<div class="otgame otgame-' + type + '" data-og="' + type + '" data-ogid="' + K.esc(w.id) + '">' +
           K.chrome(type, w.id) +
           '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, w.id) + '</div></div></div></div>';
       },
-      // 不注册 onTap：左键点击交给全局事件委托，右键仍可编辑/删除
       onTap: function () {}
     });
   };
@@ -124,15 +158,16 @@
   K.chrome = function (type, id) {
     var im = REG[type]; if (!im) return '';
     var diff = K.getDiff(type, id, im.defaultDiff);
-    var dn = '普通';
+    var dn = im.diffs[0].n;
     (im.diffs || []).forEach(function (d) { if (d.v === diff) dn = d.n; });
     var b = K.best(type, id);
-    var bh = b && b.score != null ? (im.scoreLabel ? im.scoreLabel(b.score) : b.score) : '—';
+    var bh = b && b.win ? K.scoreOf(type, b) : '—';
     return '<div class="og-bar">' +
       '<span class="og-title">' + (im.icon || '🎮') + ' ' + K.esc(im.name || type) + '</span>' +
       '<span class="og-meta">难度 ' + K.esc(dn) + ' · 最高 ' + K.esc(bh) + '</span>' +
       '<span class="og-acts">' +
       '<button type="button" data-oga="new" title="新游戏">↻ 新局</button>' +
+      (im.undoable ? '<button type="button" data-oga="undo" title="悔一步">↶ 悔棋</button>' : '') +
       '<button type="button" data-oga="diff" title="切换难度">⚙ 难度</button>' +
       '<button type="button" data-oga="hist" title="历史记录">📜 记录</button>' +
       '</span></div>';
@@ -146,25 +181,24 @@
     catch (e) { return '<div class="og-err">渲染出错：' + K.esc(e && e.message || e) + '</div>'; }
   };
   K.repaint = function (type, id) {
-    var root = document.querySelector('.otgame[data-og="' + type + '"][data-ogid="' + id + '"]');
-    if (!root) return;
-    root.innerHTML = K.chrome(type, id) +
-      '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, id) + '</div></div></div>';
+    var roots = document.querySelectorAll('.otgame[data-og="' + type + '"][data-ogid="' + id + '"]');
+    for (var i = 0; i < roots.length; i++) {
+      roots[i].innerHTML = K.chrome(type, id) +
+        '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, id) + '</div></div></div>';
+    }
     scheduleFit();
   };
   K.repaintAll = function (type) {
-    Array.prototype.forEach.call(document.querySelectorAll('.otgame[data-og="' + type + '"]'), function (root) {
-      var id = root.getAttribute('data-ogid');
-      root.innerHTML = K.chrome(type, id) +
+    var roots = document.querySelectorAll('.otgame[data-og="' + type + '"]');
+    for (var i = 0; i < roots.length; i++) {
+      var id = roots[i].getAttribute('data-ogid');
+      roots[i].innerHTML = K.chrome(type, id) +
         '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, id) + '</div></div></div>';
-    });
+    }
     scheduleFit();
   };
 
-  // ---------- 自适应缩放：随组件面板 / 窗口尺寸等比缩放，尽可能完整显示 ----------
-  // 做法：游戏按固定设计尺寸布局（.og-fit 宽高由内容决定），测量自然尺寸后按
-  // min(可用宽/自然宽, 可用高/自然高) 计算缩放比例；缩到最小可读比例以下时锁定最小比例，
-  // 超出部分交给 .og-stage 滚动（即"最小尺寸"保护），不会把内容压扁或截断。
+  // ---------- 自适应缩放 ----------
   var fitRaf = 0, fitRO = null, fitObserved = null, fitBound = false;
   function fitStage(stage) {
     if (!stage || !stage.isConnected) return;
@@ -176,10 +210,8 @@
     var availW = stage.clientWidth, availH = stage.clientHeight;
     if (!availW || !availH) return;
     var root = stage.parentNode;
-    var type = root && root.getAttribute ? root.getAttribute('data-og') : '';
-    var im = REG[type] || {};
-    var minS = im.minScale || 0.58;
-    var maxS = im.maxScale || 1.3;
+    var im = REG[root && root.getAttribute ? root.getAttribute('data-og') : ''] || {};
+    var minS = im.minScale || 0.58, maxS = im.maxScale || 1.3;
     var s = Math.min(availW / natW, availH / natH);
     if (s > maxS) s = maxS;
     if (s < minS) s = minS;
@@ -203,20 +235,18 @@
   K.fitAll = fitAll;
   function scheduleFit() {
     if (fitRaf) return;
-    fitRaf = window.requestAnimationFrame ? window.requestAnimationFrame(function () { fitRaf = 0; fitAll(); })
-      : setTimeout(function () { fitRaf = 0; fitAll(); }, 30);
+    fitRaf = window.requestAnimationFrame ? window.requestAnimationFrame(function () { fitRaf = 0; fitAll(); }) :
+      setTimeout(function () { fitRaf = 0; fitAll(); }, 30);
   }
   K.scheduleFit = scheduleFit;
   function bindFit() {
     if (fitBound) return; fitBound = true;
-    // 尺寸变化（拖动缩放组件、窗口缩放、翻页显隐）→ 重新适配
     if (window.ResizeObserver) {
       fitObserved = new WeakSet();
       fitRO = new ResizeObserver(function (entries) {
         for (var i = 0; i < entries.length; i++) fitStage(entries[i].target);
       });
     }
-    // 组件节点插入 / 翻页缓存 DOM 挂回 → 发现新的 .og-stage 并适配
     if (window.MutationObserver && document.body) {
       try {
         new MutationObserver(function (muts) {
@@ -237,70 +267,133 @@
   }
   K.bindFit = bindFit;
 
-  // ---------- 事件委托 ----------
-  function dialog(title, html) {
-    if (window.otAlert) { window.otAlert(html, { title: title }); return; }
-    var ov = document.createElement('div');
-    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px';
-    ov.innerHTML = '<div style="background:#fff;color:#1a2340;border-radius:14px;padding:20px;max-width:520px;width:100%;max-height:80vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.4)">' +
-      '<div style="font-weight:800;margin-bottom:12px">' + K.esc(title) + '</div><div>' + html + '</div>' +
-      '<div style="text-align:right;margin-top:14px"><button type="button" data-og-close style="padding:7px 18px;border-radius:8px;border:1px solid #9db4d0;background:#eef4fb;color:#1a2340;cursor:pointer">关闭</button></div></div>';
-    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.hasAttribute('data-og-close')) document.body.removeChild(ov); });
-    document.body.appendChild(ov);
+  // ---------- 真·弹窗：DOM 构造，难度/历史按钮可点击 ----------
+  var CSS_ID = 'otGameDialogCss';
+  function injectCss() {
+    if (document.getElementById(CSS_ID)) return;
+    var st = document.createElement('style');
+    st.id = CSS_ID;
+    st.textContent = [
+      '.og-dlg-mask{position:fixed;inset:0;z-index:2147483000;background:rgba(5,10,22,.62);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;}',
+      '.og-dlg{width:min(520px,100%);max-height:min(80vh,640px);overflow:auto;background:#18253c;color:#eaf1ff;border:1px solid rgba(255,255,255,.15);border-radius:18px;box-shadow:0 26px 80px rgba(0,0,0,.55);padding:20px 22px 16px;font-family:inherit;}',
+      'body.panel-light .og-dlg{background:#fff;color:#1e293b;border-color:rgba(15,23,42,.12);box-shadow:0 26px 80px rgba(15,23,42,.24);}',
+      '.og-dlg-hd{font-size:16px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px;}',
+      '.og-dlg-bd{font-size:13px;line-height:1.6;max-height:56vh;overflow:auto;}',
+      '.og-dlg-ft{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;}',
+      '.og-dlg button{font-family:inherit;font-size:13px;cursor:pointer;border-radius:10px;padding:8px 14px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:inherit;}',
+      'body.panel-light .og-dlg button{border-color:#cbd5e1;background:#f8fafc;}',
+      '.og-dlg button:hover{filter:brightness(1.2);}',
+      '.og-dlg-choices{display:flex;flex-wrap:wrap;gap:8px;}',
+      '.og-dlg-choice.on{border-color:#60a5fa;background:#2563eb;color:#fff;}',
+      '.og-dlg-note{opacity:.72;margin-top:12px;font-size:12px;}',
+      '.og-dlg-best{padding:10px 12px;border-radius:10px;background:rgba(96,165,250,.12);margin-bottom:12px;}',
+      '.og-dlg-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.09);}',
+      'body.panel-light .og-dlg-row{border-bottom-color:rgba(15,23,42,.08);}',
+      '.og-dlg-row b{color:#7dd3fc;}',
+      'body.panel-light .og-dlg-row b{color:#2563eb;}',
+      '.og-dlg-row small{opacity:.6;white-space:nowrap;}',
+      '.og-dlg-empty{opacity:.65;padding:14px 0;}',
+      '.og-dlg-clear{margin-right:auto;border-color:rgba(239,68,68,.5)!important;color:#ff9c9c!important;}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  function dialog(title, build) {
+    injectCss();
+    var mask = el('div', 'og-dlg-mask');
+    var box = el('div', 'og-dlg');
+    box.setAttribute('role', 'dialog');
+    box.appendChild(el('div', 'og-dlg-hd', '✦ ' + title));
+    var body = el('div', 'og-dlg-bd');
+    box.appendChild(body);
+    var foot = el('div', 'og-dlg-ft');
+    box.appendChild(foot);
+    mask.appendChild(box);
+    var handle = { mask: mask, body: body, close: function () { if (mask.parentNode) mask.parentNode.removeChild(mask); } };
+    if (build) build(body, handle);
+    var close = el('button', '', '关闭');
+    close.type = 'button';
+    close.onclick = handle.close;
+    foot.appendChild(close);
+    mask.addEventListener('click', function (e) { if (e.target === mask) handle.close(); });
+    document.body.appendChild(mask);
+    return handle;
   }
   K.openDialog = dialog;
 
+  // ---------- 事件委托 ----------
   function handle(e) {
-    var el = e.target && e.target.closest ? e.target.closest('[data-oga]') : null;
-    if (!el) return;
-    var root = el.closest('.otgame');
+    var elm = e.target && e.target.closest ? e.target.closest('[data-oga]') : null;
+    if (!elm) return;
+    var root = elm.closest('.otgame');
     if (!root) return;
     var type = root.getAttribute('data-og'), id = root.getAttribute('data-ogid');
     var im = REG[type]; if (!im) return;
-    var act = el.getAttribute('data-oga');
+    var act = elm.getAttribute('data-oga');
 
     if (act === 'new') {
       var diff = K.getDiff(type, id, im.defaultDiff);
-      var s = im.create(id, diff); s.diff = diff; K.save(type, id, s); K.repaint(type, id);
+      var old = K.load(type, id, null);
+      K.abandon(type, id, old);
+      var s = im.create(id, diff); s.diff = diff; K.save(type, id, s);
+      K.repaintAll(type);
       return;
     }
     if (act === 'diff') {
       var cur = K.getDiff(type, id, im.defaultDiff);
-      var html = '<div style="display:flex;flex-wrap:wrap;gap:8px">' + (im.diffs || []).map(function (d) {
-        return '<button type="button" data-ogdiff="' + K.esc(d.v) + '" style="padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid ' +
-          (d.v === cur ? '#2563eb;background:#2563eb;color:#fff' : '#9db4d0;background:#eef4fb;color:#1a2340') + '">' + K.esc(d.n) + '</button>';
-      }).join('') + '</div>';
-      var ov = dialog('选择难度', html);
-      Array.prototype.forEach.call(document.querySelectorAll('[data-ogdiff]'), function (b) {
-        b.onclick = function () {
-          K.setDiff(type, id, b.getAttribute('data-ogdiff'));
-          var d2 = K.getDiff(type, id, im.defaultDiff), s2 = im.create(id, d2); s2.diff = d2; K.save(type, id, s2);
-          if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
-          else if (window.otAlert) {}
-          K.repaint(type, id);
-        };
+      dialog('选择难度', function (body, dlg) {
+        var wrap = el('div', 'og-dlg-choices');
+        (im.diffs || []).forEach(function (d) {
+          var b = el('button', 'og-dlg-choice' + (d.v === cur ? ' on' : ''), d.n);
+          b.type = 'button';
+          b.setAttribute('data-ogdiff', d.v);
+          b.onclick = function () {
+            K.setDiff(type, id, d.v);
+            var s = im.create(id, d.v); s.diff = d.v; K.save(type, id, s);
+            dlg.close(); K.repaintAll(type);
+          };
+          wrap.appendChild(b);
+        });
+        body.appendChild(wrap);
+        if (im.diffDesc) body.appendChild(el('div', 'og-dlg-note', im.diffDesc));
       });
       return;
     }
     if (act === 'hist') {
-      var h = K._hist(type, id), b = K.best(type, id);
-      var hh = '<div style="font-size:12.5px;line-height:1.7">';
-      hh += '<div style="margin-bottom:8px"><b>最高记录：</b>' + (b && b.score != null ? K.esc(im.scoreLabel ? im.scoreLabel(b.score) : b.score) + '（' + K.esc(b.t || '') + '）' : '暂无') + '</div>';
-      if (!h.length) hh += '<div style="opacity:.6">暂无历史对局</div>';
-      else hh += h.slice(0, 30).map(function (r, i) {
-        return '<div style="border-bottom:1px solid #e3ebf5;padding:5px 0;display:flex;justify-content:space-between;gap:10px">' +
-          '<span>' + (i + 1) + '. ' + K.esc(r.result || '对局') + (r.detail ? ' <span style="opacity:.6">' + K.esc(r.detail) + '</span>' : '') + '</span>' +
-          '<span style="white-space:nowrap"><b>' + K.esc(im.scoreLabel ? im.scoreLabel(r.score) : r.score) + '</b> <small style="opacity:.5">' + K.esc(r.t || '') + '</small></span></div>';
-      }).join('');
-      hh += '</div>';
-      dialog('历史记录', hh);
+      dialog('历史记录', function (body, dlg) {
+        var best = K.best(type, id);
+        body.appendChild(el('div', 'og-dlg-best', '最高记录：' + (best && best.win ? K.scoreOf(type, best) + '（' + best.result + ' · ' + (best.t || '') + '）' : '暂无胜局')));
+        var h = K._hist(type, id);
+        if (!h.length) body.appendChild(el('div', 'og-dlg-empty', '暂无历史对局，玩一局后会自动记录。'));
+        else h.slice(0, 30).forEach(function (r, i) {
+          var row = el('div', 'og-dlg-row');
+          var left = el('span', '', (i + 1) + '. ' + (r.result || '对局') + (r.detail ? ' · ' + r.detail : ''));
+          var right = el('span', '');
+          right.appendChild(el('b', '', K.scoreOf(type, r)));
+          right.appendChild(el('small', '', ' ' + (r.t || '')));
+          row.appendChild(left); row.appendChild(right); body.appendChild(row);
+        });
+        var clr = el('button', 'og-dlg-clear', '清空记录');
+        clr.type = 'button';
+        var armed = false;
+        clr.onclick = function () {
+          if (!armed) { armed = true; clr.textContent = '再点一次确认清空'; return; }
+          K.clearHistory(type, id); dlg.close(); K.repaintAll(type);
+        };
+        body.appendChild(clr);
+      });
       return;
     }
-    // 游戏自定义动作
-    var extra = el.getAttribute('data-oga-extra');
-    var payload = extra != null ? extra : (el.getAttribute('data-oga-val') || '');
+    if (act === 'undo') {
+      if (typeof im.undo === 'function') {
+        try { im.undo(id, K); } catch (err) { console.error('[OTGame undo]', err); }
+        K.repaintAll(type);
+      }
+      return;
+    }
+    var extra = elm.getAttribute('data-oga-extra');
+    var payload = extra != null ? extra : (elm.getAttribute('data-oga-val') || '');
     try { im.act(id, act, payload, K); } catch (err) { console.error('[OTGame ' + type + ']', err); }
-    K.repaint(type, id);
+    K.repaintAll(type);
   }
   function bind() {
     if (BOUND) return; BOUND = true;
