@@ -108,15 +108,16 @@
     diffs: [{ v: 'easy', n: '简单', desc: '贪心随机落子，适合练手' }, { v: 'normal', n: '普通', desc: '2 层搜索，会进攻也会防守' }, { v: 'hard', n: '困难', desc: '3 层搜索 + 剪枝，尽量堵住你的连五' }],
     defaultDiff: 'normal', diffDesc: '切换难度会开始新的一局。',
     scoreLabel: function (n) { return n + ' 手'; }, lowerBetter: true,
-    create: function () { return { board: board(), moves: 0, over: false, result: '', recorded: false, last: -1, hist: [] }; },
+    create: function () { return { board: board(), moves: 0, over: false, result: '', recorded: false, last: -1, lastB: -1, lastW: -1, hist: [] }; },
     view: function (id, s) {
       var cells = '';
       for (var i = 0; i < N * N; i++) {
         var v = s.board[i];
         var piece = v === 1 ? '●' : (v === 2 ? '○' : '');
         var col = v === 1 ? '#1f2a44' : (v === 2 ? '#e8eef7' : '');
-        var cls = 'ogG-cell' + (s.last === i ? ' last' : '') + (v || s.over ? ' used' : '');
-        cells += '<button type="button" class="' + cls + '" data-oga="put" data-oga-val="' + i + '" style="color:' + col + '">' + piece + '</button>';
+        var cls = 'ogG-cell' + (s.last === i ? ' last' : '') + (s.lastB === i ? ' last-b' : '') + (s.lastW === i ? ' last-w' : '') + (v || s.over ? ' used' : '');
+        cells += '<button type="button" class="' + cls + '" data-oga="put" data-oga-val="' + i + '" style="color:' + col + '">' +
+          (v ? '<span class="ogG-piece ' + (v === 1 ? 'p1' : 'p2') + '">' + piece + '</span>' : '') + '</button>';
       }
       var tail = s.hist && s.hist.length ? ' · 最近 ' + s.hist.slice(-6).map(function (j) { return String.fromCharCode(65 + j % N) + (Math.floor(j / N) + 1); }).join(' ') : '';
       return '<div class="ogG"><div class="ogG-tip">你执 ● 黑先 · ' + (s.over ? K.esc(s.result) : '点交叉点落子') + tail + '</div>' +
@@ -127,12 +128,12 @@
       var s = kit.load('gomoku', id, null); if (!s || s.over) return;
       var i = parseInt(val, 10);
       if (isNaN(i) || i < 0 || i >= N * N || s.board[i]) return;
-      s.board[i] = 1; s.moves++; s.last = i; s.hist = s.hist || []; s.hist.push(i);
+      s.board[i] = 1; s.moves++; s.last = i; s.lastB = i; s.hist = s.hist || []; s.hist.push(i);
       var x = i % N, y = Math.floor(i / N);
       if (win(s.board, x, y, 1)) { kit.finish('gomoku', id, s, '🎉 你赢了！', s.moves, '难度 ' + s.diff, true); return; }
       var m = ai(s.board, kit.getDiff('gomoku', id, 'normal'));
       if (m) {
-        s.board[m.i] = 2; s.moves++; s.last = m.i; s.hist.push(m.i);
+        s.board[m.i] = 2; s.moves++; s.last = m.i; s.lastW = m.i; s.hist.push(m.i);
         if (win(s.board, m.x, m.y, 2)) { kit.finish('gomoku', id, s, '💻 电脑赢了', s.moves, '难度 ' + s.diff, false); return; }
       }
       if (s.moves >= N * N) { kit.finish('gomoku', id, s, '平局', s.moves, '棋盘已满', false); return; }
@@ -146,6 +147,8 @@
         var i = s.hist.pop();
         if (i != null) { s.board[i] = 0; s.moves = Math.max(0, s.moves - 1); }
       }
+      s.lastB = -1; s.lastW = -1;
+      s.hist.forEach(function (j, k) { if (k % 2 === 0) s.lastB = j; else s.lastW = j; });
       s.last = s.hist.length ? s.hist[s.hist.length - 1] : -1;
       s.over = false; s.result = ''; s.recorded = false;
       kit.save('gomoku', id, s);
