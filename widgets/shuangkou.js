@@ -34,13 +34,21 @@
     },
     view: function (id, s) {
       var lc = lastCombo(s);
+      var backs = '';
+      for (var bi = 0; bi < Math.min(s.cpu.length, 12); bi++) backs += '<span class="ogP-back"></span>';
+      var playCards = s.last.length ? s.last.map(function (c) {
+        return '<span class="ogP-card mini ' + (C.isRed(c) ? 'red' : 'black') + '">' + C.cardFace(c) + '</span>';
+      }).join('') : '<span class="ogP-empty">等待出牌</span>';
+      var who = s.lastWho === 'me' ? '你出' : (s.lastWho === 'cpu' ? '电脑出' : '台面');
       var h = '<div class="ogP"><div class="ogG-tip">你 vs 电脑 · ' + (s.over ? K.esc(s.result) : (s.turn === 'me' ? '轮到你出牌' : '电脑思考中…')) + ' · ' + s.steps + ' 轮</div>';
-      h += '<div class="ogP-zone"><span>电脑 ' + s.cpu.length + ' 张</span><span>' + (s.last.length ?
-        '台面：<b>' + K.esc(C.comboName(lc)) + '</b> ' + s.last.map(function (c) { return K.esc(C.label(c)); }).join(' ') : '台面：—') + '</span></div>';
+      h += '<div class="ogP-table">' +
+        '<div class="ogP-oppo"><span>电脑 · ' + s.cpu.length + ' 张</span><div class="ogP-backs">' + backs + '</div></div>' +
+        '<div class="ogP-play"><span class="ogP-play-label">' + who + (s.pass ? ' · 不要' : (lc ? ' · ' + K.esc(C.comboName(lc)) : '')) + '</span>' +
+        '<div class="ogP-play-cards">' + playCards + '</div></div></div>';
       if (!s.over) {
         h += '<div class="ogP-hand">' + s.hand.map(function (c) {
           var on = s.sel.indexOf(c) > -1;
-          return '<button type="button" class="ogP-card' + (on ? ' on' : '') + '" data-oga="card" data-oga-val="' + c + '">' + K.esc(C.label(c)) + '</button>';
+          return '<button type="button" class="ogP-card ' + (C.isRed(c) ? 'red' : 'black') + (on ? ' on' : '') + '" data-oga="card" data-oga-val="' + c + '">' + C.cardFace(c) + '</button>';
         }).join('') + '</div>';
         h += '<div class="ogP-tip">' + K.esc(s.tip || '点选牌后出牌；跟牌必须压过台面，或点「不要」') + '</div>';
         h += '<div class="ogP-acts"><button type="button" data-oga="hint">💡 提示</button>' +
