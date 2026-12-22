@@ -63,9 +63,17 @@
     diffs: [{ v: 'easy', n: '简单', desc: '随机性较强，适合熟悉棋子走法' }, { v: 'normal', n: '普通', desc: '按子力与位置评估走子' }, { v: 'hard', n: '困难', desc: '多想一步，会考虑你的反击' }],
     defaultDiff: 'normal', diffDesc: '切换难度会开始新的一局。',
     scoreLabel: function (n) { return n + ' 步'; }, lowerBetter: true,
-    create: function () { return { fen: START, steps: 0, over: false, result: '', recorded: false, sel: -1, hist: [] }; },
+    create: function () { return { fen: START, steps: 0, over: false, result: '', recorded: false, sel: -1, last: null, lastMe: null, lastCpu: null, hist: [] }; },
     view: function (id, s) {
       var c = game(s.fen), b = c.board();
+      function posOf(name) { return idx(name.charCodeAt(0) - 97, 8 - parseInt(String(name).slice(1), 10)); }
+      var marks = {};
+      [['lastMe', 'me'], ['lastCpu', 'cpu']].forEach(function (pair) {
+        var m = s[pair[0]];
+        if (!m || !m.from || !m.to) return;
+        marks[posOf(m.from)] = ' last-from';
+        marks[posOf(m.to)] = ' last-to last-' + pair[1];
+      });
       var legalSet = {};
       if (s.sel >= 0) {
         var sx = s.sel % 8, sy = Math.floor(s.sel / 8);
@@ -76,7 +84,7 @@
       for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) {
         var i = idx(x, y), p = b[y][x];
         var name = String.fromCharCode(97 + x) + (8 - y);
-        var cls = 'ogCh-cell' + ((x + y) % 2 === 1 ? ' dark' : '') + (s.sel === i ? ' sel' : '') + (legalSet[name] ? ' dest' : '');
+        var cls = 'ogCh-cell' + ((x + y) % 2 === 1 ? ' dark' : '') + (s.sel === i ? ' sel' : '') + (legalSet[name] ? ' dest' : '') + (marks[i] || '');
         var color = p && p.color === 'w' ? '#f8fafc' : '#0f172a';
         cells += '<button type="button" class="' + cls + '" data-oga="' + (s.sel === i ? 'cancel' : (p && p.color === 'w' ? 'pick' : 'dest')) + '" data-oga-val="' + i + '">' +
           '<span style="color:' + color + '">' + (p ? GLYPH[p.type] : '') + '</span></button>';
@@ -105,6 +113,7 @@
       s.hist = s.hist || []; s.hist.push(s.fen);
       if (s.hist.length > 80) s.hist.shift();
       doMove(c, ms[0]); s.fen = c.fen(); s.sel = -1; s.steps++;
+      s.last = s.lastMe = { from: fromName, to: name, who: 'me' };
       if (c.game_over()) {
         var result = c.in_checkmate() ? '🎉 你赢了！' : (c.in_stalemate() ? '和棋（逼和）' : '和棋');
         kit.finish('chess', id, s, result, s.steps, '难度 ' + s.diff, c.in_checkmate());
@@ -113,6 +122,7 @@
       var m = pickMove(c, kit.getDiff('chess', id, 'normal'));
       if (m) {
         doMove(c, m); s.fen = c.fen(); s.steps++;
+        s.last = s.lastCpu = { from: m.from, to: m.to, who: 'cpu' };
         if (c.game_over()) {
           var r2 = c.in_checkmate() ? '💻 电脑赢了' : (c.in_stalemate() ? '和棋（逼和）' : '和棋');
           kit.finish('chess', id, s, r2, s.steps, '难度 ' + s.diff, false);
@@ -127,7 +137,7 @@
       if (!s || !s.hist || !s.hist.length) return;
       s.fen = s.hist.pop();
       s.steps = Math.max(0, s.steps - 2);
-      s.sel = -1; s.over = false; s.result = ''; s.recorded = false;
+      s.sel = -1; s.last = s.lastMe = s.lastCpu = null; s.over = false; s.result = ''; s.recorded = false;
       kit.save('chess', id, s);
     }
   });
