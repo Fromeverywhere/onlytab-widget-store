@@ -180,21 +180,26 @@
     try { return im.view(id, s); }
     catch (e) { return '<div class="og-err">渲染出错：' + K.esc(e && e.message || e) + '</div>'; }
   };
+  // 重绘单个面板：保留滚动位置，并在同一帧内同步完成 scale 计算，避免「先原始尺寸闪一帧再缩放」造成棋盘跳动
+  function paintRoot(root, type, id) {
+    var oldStage = root.querySelector('.og-stage');
+    var sl = oldStage ? oldStage.scrollLeft : 0, st = oldStage ? oldStage.scrollTop : 0;
+    root.innerHTML = K.chrome(type, id) +
+      '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, id) + '</div></div></div>';
+    var ns = root.querySelector('.og-stage');
+    if (ns) {
+      ns.scrollLeft = sl; ns.scrollTop = st;
+      fitStage(ns);
+    }
+  }
   K.repaint = function (type, id) {
     var roots = document.querySelectorAll('.otgame[data-og="' + type + '"][data-ogid="' + id + '"]');
-    for (var i = 0; i < roots.length; i++) {
-      roots[i].innerHTML = K.chrome(type, id) +
-        '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, id) + '</div></div></div>';
-    }
+    for (var i = 0; i < roots.length; i++) paintRoot(roots[i], type, id);
     scheduleFit();
   };
   K.repaintAll = function (type) {
     var roots = document.querySelectorAll('.otgame[data-og="' + type + '"]');
-    for (var i = 0; i < roots.length; i++) {
-      var id = roots[i].getAttribute('data-ogid');
-      roots[i].innerHTML = K.chrome(type, id) +
-        '<div class="og-stage"><div class="og-box"><div class="og-fit">' + K.stage(type, id) + '</div></div></div>';
-    }
+    for (var i = 0; i < roots.length; i++) paintRoot(roots[i], type, roots[i].getAttribute('data-ogid'));
     scheduleFit();
   };
 
@@ -216,10 +221,14 @@
     if (s > maxS) s = maxS;
     if (s < minS) s = minS;
     s = Math.floor(s * 1000) / 1000;
-    fit.style.transform = 'scale(' + s + ')';
-    box.style.width = Math.ceil(natW * s) + 'px';
-    box.style.height = Math.ceil(natH * s) + 'px';
-    stage.setAttribute('data-ogscale', String(s));
+    var tf = 'scale(' + s + ')', bw = Math.ceil(natW * s) + 'px', bh = Math.ceil(natH * s) + 'px';
+    var fits = Math.ceil(natW * s) <= availW + 1 && Math.ceil(natH * s) <= availH + 1;
+    var mg = fits ? 'auto' : '0px';
+    if (fit.style.transform !== tf) fit.style.transform = tf;
+    if (box.style.width !== bw) box.style.width = bw;
+    if (box.style.height !== bh) box.style.height = bh;
+    if (box.style.margin !== mg) box.style.margin = mg;
+    if (stage.getAttribute('data-ogscale') !== String(s)) stage.setAttribute('data-ogscale', String(s));
   }
   K.fitStage = fitStage;
   function fitAll() {
