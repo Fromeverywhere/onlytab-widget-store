@@ -99,14 +99,21 @@
     diffs: [{ v: 'easy', n: '简单', desc: '随机性较强，适合熟悉规则' }, { v: 'normal', n: '普通', desc: '按目标距离评估推进' }, { v: 'hard', n: '困难', desc: '多想一步，会封堵你的路线' }],
     defaultDiff: 'normal', diffDesc: '切换难度会开始新的一局。',
     scoreLabel: function (n) { return n + ' 步'; }, lowerBetter: true,
-    create: function () { return { board: init(), steps: 0, over: false, result: '', recorded: false, sel: -1, hist: [] }; },
+    create: function () { return { board: init(), steps: 0, over: false, result: '', recorded: false, sel: -1, last: null, lastMe: null, lastCpu: null, hist: [] }; },
     view: function (id, s) {
       var legal = {};
       if (s.sel >= 0) movesFor(s.board, s.sel).all.forEach(function (i) { legal[i] = 1; });
       var cells = '';
       for (var i = 0; i < TOTAL; i++) {
         var v = s.board[i];
-        var cls = 'ogC-cell' + (s.sel === i ? ' sel' : '') + (legal[i] ? (movesFor(s.board, s.sel).jumps.indexOf(i) > -1 ? ' jump' : ' mv') : '');
+        var marks = '';
+        [['lastMe', 'me'], ['lastCpu', 'cpu']].forEach(function (pair) {
+          var m = s[pair[0]];
+          if (!m) return;
+          if (m.from === i) marks += ' last-from';
+          if (m.to === i) marks += ' last-to last-' + pair[1];
+        });
+        var cls = 'ogC-cell' + (s.sel === i ? ' sel' : '') + (legal[i] ? (movesFor(s.board, s.sel).jumps.indexOf(i) > -1 ? ' jump' : ' mv') : '') + marks;
         cells += '<button type="button" class="' + cls + '" data-oga="' + (s.sel === i ? 'cancel' : (v === 1 ? 'pick' : 'dest')) + '" data-oga-val="' + i + '">' +
           (v ? '<span class="ogC-piece ' + (v === 1 ? 'p1' : 'p2') + '"></span>' : '') + '</button>';
       }
@@ -121,11 +128,14 @@
       if (act !== 'dest' || s.sel < 0) return;
       if (movesFor(s.board, s.sel).all.indexOf(i) < 0) return;
       s.hist = s.hist || []; s.hist.push(s.board.slice());
-      s.board[i] = 1; s.board[s.sel] = 0; s.sel = -1; s.steps++;
+      var from = s.sel;
+      s.board[i] = 1; s.board[from] = 0; s.sel = -1; s.steps++;
+      s.last = s.lastMe = { from: from, to: i, who: 'me' };
       if (won(s.board, 1)) { kit.finish('checkers', id, s, '🎉 你赢了！', s.steps, '难度 ' + s.diff, true); return; }
       var m = ai(s.board, kit.getDiff('checkers', id, 'normal'));
       if (m) {
         s.board[m.from] = 0; s.board[m.to] = 2; s.steps++;
+        s.last = s.lastCpu = { from: m.from, to: m.to, who: 'cpu' };
         if (won(s.board, 2)) { kit.finish('checkers', id, s, '💻 电脑赢了', s.steps, '难度 ' + s.diff, false); return; }
       }
       kit.save('checkers', id, s);
@@ -135,7 +145,7 @@
       if (!s || !s.hist || !s.hist.length) return;
       s.board = s.hist.pop();
       s.steps = Math.max(0, s.steps - 2);
-      s.sel = -1; s.over = false; s.result = ''; s.recorded = false;
+      s.sel = -1; s.last = s.lastMe = s.lastCpu = null; s.over = false; s.result = ''; s.recorded = false;
       kit.save('checkers', id, s);
     }
   });
