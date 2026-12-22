@@ -1,7 +1,7 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "2.0.0",
-  "updated": "2026-12-20",
+  "version": "2.1.0",
+  "updated": "2026-12-22",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
   "widgets": [
@@ -32,16 +32,16 @@
     {
       "type": "card-engine",
       "name": "扑克牌型引擎",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "kind": "core",
       "file": "core/card-engine.js",
-      "desc": "掼蛋/双扣牌型识别与比牌"
+      "desc": "掼蛋/双扣牌型识别与比牌，含斗地主式牌面/牌背渲染"
     },
     {
       "type": "game2048",
       "name": "2048",
       "kind": "widget",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "games",
       "icon": "🔢",
       "file": "widgets/game2048.js",
@@ -56,11 +56,11 @@
       "type": "gomoku",
       "name": "五子棋",
       "kind": "widget",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "games",
       "icon": "⚫",
       "file": "widgets/gomoku.js",
-      "desc": "15 路五子棋，三档搜索 AI、悔棋、落子记录与连五判定",
+      "desc": "15 路五子棋，三档搜索 AI、悔棋、落子记录与连五判定，交叉点落子 + 双方最新手高亮",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -71,11 +71,11 @@
       "type": "xiangqi",
       "name": "中国象棋",
       "kind": "widget",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "games",
       "icon": "♟️",
       "file": "widgets/xiangqi.js",
-      "desc": "中国象棋，完整规则引擎（将军/将死/困毙）、三档 AI、悔棋",
+      "desc": "中国象棋，完整规则引擎（将军/将死/困毙）、三档 AI、悔棋，交叉点落子 + 双方最新手高亮",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
@@ -87,11 +87,11 @@
       "type": "chess",
       "name": "国际象棋",
       "kind": "widget",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "games",
       "icon": "♜",
       "file": "widgets/chess.js",
-      "desc": "国际象棋，完整规则（易位/过路兵/升变/将死）、三档 AI、悔棋",
+      "desc": "国际象棋，完整规则（易位/过路兵/升变/将死）、三档 AI、悔棋，双方最新手高亮",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
@@ -103,11 +103,11 @@
       "type": "guandan",
       "name": "掼蛋",
       "kind": "widget",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "games",
       "icon": "🃏",
       "file": "widgets/guandan.js",
-      "desc": "简化掼蛋，点选牌出牌、三带二/同花顺/炸弹、提示与三档 AI",
+      "desc": "简化掼蛋，点选牌出牌、三带二/同花顺/炸弹、提示与三档 AI，斗地主式牌桌画面",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
@@ -119,11 +119,11 @@
       "type": "checkers",
       "name": "跳棋",
       "kind": "widget",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "games",
       "icon": "🔴",
       "file": "widgets/checkers.js",
-      "desc": "中国跳棋，六向连跳、目标三角评估 AI、悔棋与高亮落点",
+      "desc": "中国跳棋，六向连跳、目标三角评估 AI、悔棋与高亮落点，双方最新手高亮",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -134,11 +134,11 @@
       "type": "shuangkou",
       "name": "双扣",
       "kind": "widget",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "category": "games",
       "icon": "🂡",
       "file": "widgets/shuangkou.js",
-      "desc": "简化双扣，点选牌出牌、连对/炸弹/王炸、提示与三档 AI",
+      "desc": "简化双扣，点选牌出牌、连对/炸弹/王炸、提示与三档 AI，斗地主式牌桌画面",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
