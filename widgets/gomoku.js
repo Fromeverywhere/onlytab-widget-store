@@ -1,4 +1,4 @@
-/* 五子棋 —— OnlyTab 小游戏组件 (v2.0.0)
+/* 五子棋 —— OnlyTab 小游戏组件 (v3.0.0)
  * 规则参考 MIT 项目 sen-ltd/gomoku-ai：15×15 自由规则，模式评分 + 候选点搜索，
  * 简单=贪心随机、普通=2 层搜索、困难=3 层搜索（带 alpha-beta 剪枝）。
  * 支持悔棋、落子记录、难度、历史与最高分。 */
@@ -113,14 +113,12 @@
       var cells = '';
       for (var i = 0; i < N * N; i++) {
         var v = s.board[i];
-        var piece = v === 1 ? '●' : (v === 2 ? '○' : '');
-        var col = v === 1 ? '#1f2a44' : (v === 2 ? '#e8eef7' : '');
         var cls = 'ogG-cell' + (s.last === i ? ' last' : '') + (s.lastB === i ? ' last-b' : '') + (s.lastW === i ? ' last-w' : '') + (v || s.over ? ' used' : '');
-        cells += '<button type="button" class="' + cls + '" data-oga="put" data-oga-val="' + i + '" style="color:' + col + '">' +
-          (v ? '<span class="ogG-piece ' + (v === 1 ? 'p1' : 'p2') + '">' + piece + '</span>' : '') + '</button>';
+        cells += '<button type="button" class="' + cls + '" data-oga="put" data-oga-val="' + i + '">' +
+          (v ? '<span class="ogG-piece ' + (v === 1 ? 'p1' : 'p2') + '"></span>' : '') + '</button>';
       }
-      var tail = s.hist && s.hist.length ? ' · 最近 ' + s.hist.slice(-6).map(function (j) { return String.fromCharCode(65 + j % N) + (Math.floor(j / N) + 1); }).join(' ') : '';
-      return '<div class="ogG"><div class="ogG-tip">你执 ● 黑先 · ' + (s.over ? K.esc(s.result) : '点交叉点落子') + tail + '</div>' +
+      var tail = s.hist && s.hist.length ? ' · 最近 ' + s.hist.slice(-3).map(function (j) { return String.fromCharCode(65 + j % N) + (Math.floor(j / N) + 1); }).join(' ') : '';
+      return '<div class="ogG"><div class="ogG-tip">你执黑先 · ' + (s.over ? K.esc(s.result) : s.moves + ' 手') + tail + '</div>' +
         '<div class="ogG-board">' + cells + '</div></div>';
     },
     act: function (id, act, val, kit) {
