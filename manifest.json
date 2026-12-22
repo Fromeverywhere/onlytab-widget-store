@@ -1,6 +1,6 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "updated": "2026-12-22",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
@@ -32,10 +32,10 @@
     {
       "type": "card-engine",
       "name": "扑克牌型引擎",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "kind": "core",
       "file": "core/card-engine.js",
-      "desc": "掼蛋/双扣牌型识别与比牌，含斗地主式牌面/牌背渲染"
+      "desc": "掼蛋/双扣牌型识别与比牌（4 人 2 队、两副牌 108 张），含斗地主式牌面/牌背渲染"
     },
     {
       "type": "game2048",
@@ -56,11 +56,11 @@
       "type": "gomoku",
       "name": "五子棋",
       "kind": "widget",
-      "version": "2.1.0",
+      "version": "3.0.0",
       "category": "games",
       "icon": "⚫",
       "file": "widgets/gomoku.js",
-      "desc": "15 路五子棋，三档搜索 AI、悔棋、落子记录与连五判定，交叉点落子 + 双方最新手高亮",
+      "desc": "15 路五子棋，棋子落在交叉点、星位对齐、三档搜索 AI、悔棋、落子记录与连五判定，双方最新手高亮",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -103,11 +103,11 @@
       "type": "guandan",
       "name": "掼蛋",
       "kind": "widget",
-      "version": "2.1.0",
+      "version": "3.0.0",
       "category": "games",
       "icon": "🃏",
       "file": "widgets/guandan.js",
-      "desc": "简化掼蛋，点选牌出牌、三带二/同花顺/炸弹、提示与三档 AI，斗地主式牌桌画面",
+      "desc": "4 人 2 队牌桌（你 + 对家），两副牌 27 张/人，单张/对子/三张/三带二/顺子/连对/炸弹/同花顺/王炸 + 提示与三档 AI",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
@@ -119,11 +119,11 @@
       "type": "checkers",
       "name": "跳棋",
       "kind": "widget",
-      "version": "2.1.0",
+      "version": "3.0.0",
       "category": "games",
       "icon": "🔴",
       "file": "widgets/checkers.js",
-      "desc": "中国跳棋，六向连跳、目标三角评估 AI、悔棋与高亮落点，双方最新手高亮",
+      "desc": "中国跳棋：六角星 121 孔，你执红与电脑执蓝对角开局，单步/连跳，先进满对面三角者胜；三档 AI、悔棋、高亮落点",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -134,11 +134,11 @@
       "type": "shuangkou",
       "name": "双扣",
       "kind": "widget",
-      "version": "2.1.0",
+      "version": "3.0.0",
       "category": "games",
       "icon": "🂡",
       "file": "widgets/shuangkou.js",
-      "desc": "简化双扣，点选牌出牌、连对/炸弹/王炸、提示与三档 AI，斗地主式牌桌画面",
+      "desc": "4 人 2 队牌桌（你 + 对家），两副牌 27 张/人，双扣连对/炸弹/王炸 + 提示与三档 AI",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
