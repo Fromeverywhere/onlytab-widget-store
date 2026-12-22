@@ -17,6 +17,17 @@
   C.suitOf = function (c) { return c >= 52 ? -1 : c % 4; };
   C.rankName = function (r) { return RANK_NAME[r] || String(r); };
   C.label = function (c) { return C.suitOf(c) < 0 ? C.rankName(C.rankOf(c)) : SUITS[C.suitOf(c)] + C.rankName(C.rankOf(c)); };
+  // 斗地主式牌面结构（只生成内容，外层由组件决定 button/span）；大小王用「大/小 + 星标」显示
+  C.cardFace = function (c) {
+    var rank = C.rankName(C.rankOf(c)), suit = C.suitOf(c) < 0 ? '★' : SUITS[C.suitOf(c)];
+    if (c === 52) { rank = '小'; suit = '☆'; }
+    if (c === 53) { rank = '大'; suit = '★'; }
+    var red = c === 53 || C.suitOf(c) === 1 || C.suitOf(c) === 3;
+    return '<i class="ogP-corner">' + rank + '<em>' + suit + '</em></i>' +
+      '<b class="ogP-suit">' + suit + '</b>' +
+      '<i class="ogP-corner low">' + rank + '<em>' + suit + '</em></i>';
+  };
+  C.isRed = function (c) { return c === 53 || C.suitOf(c) === 1 || C.suitOf(c) === 3; };
   C.deck = function () {
     var d = [];
     for (var r = 2; r <= 14; r++) for (var s = 0; s < 4; s++) d.push((r - 2) * 4 + s);
