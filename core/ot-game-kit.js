@@ -1,5 +1,5 @@
 /* =====================================================================
- * OTGameKit —— OnlyTab 小游戏共享运行库 (v2.0.0)
+ * OTGameKit —— OnlyTab 小游戏共享运行库 (v2.1.0)
  * 由「OnlyTab 小组件商城」提供。所有小游戏组件共用本库：
  *   - localStorage 按用户 + 游戏类型缓存对局（关网页再开继续）
  *   - 难度 / 历史记录 / 最高分：原生可点击弹窗（不再把 HTML 当文本显示）
@@ -9,8 +9,8 @@
  * ===================================================================== */
 (function () {
   'use strict';
-  if (window.OTGameKit && window.OTGameKit.version === '2.0.0') return;
-  var K = { version: '2.0.0' };
+  if (window.OTGameKit && window.OTGameKit.version === '2.1.0') return;
+  var K = { version: '2.1.0' };
   var PFX = 'otgame_v1_';
   var REG = {};
   var BOUND = false;
