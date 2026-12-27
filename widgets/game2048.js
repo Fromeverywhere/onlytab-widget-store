@@ -1,4 +1,4 @@
-/* 2048 —— OnlyTab 小游戏组件 (v2.0.0)
+/* 2048 —— OnlyTab 小游戏组件 (v2.2.0)
  * 规则参考 MIT 项目 gabrielecirulli/2048：90% 出 2 / 10% 出 4，一次移动每块只合并一次。
  * 支持 4×4 / 5×5、键盘方向键与手机滑动、达到目标分可继续玩、历史/最高分/难度。 */
 (function () {
@@ -24,19 +24,21 @@
     while (out.length < vals.length) out.push(0);
     return { vals: out, gained: gained };
   }
+  // v2.2.0：left/right 按「行」压缩，up/down 按「列」压缩；
+  // 旧版把外循环当 x、内循环当 y，导致上下左右整体错位（left 变 up 等）。
   function move(b, n, dir) {
     var gained = 0, moved = false;
-    for (var x = 0; x < n; x++) {
+    for (var line = 0; line < n; line++) {
       var idx = [], vals = [];
-      for (var y = 0; y < n; y++) {
-        if (dir === 'left') idx.push(y * n + x);
-        else if (dir === 'right') idx.push(y * n + (n - 1 - x));
-        else if (dir === 'up') idx.push(x * n + y);
-        else idx.push((n - 1 - x) * n + y);
+      for (var k = 0; k < n; k++) {
+        if (dir === 'left') idx.push(line * n + k);
+        else if (dir === 'right') idx.push(line * n + (n - 1 - k));
+        else if (dir === 'up') idx.push(k * n + line);
+        else idx.push((n - 1 - k) * n + line); // down：从底线往上看
       }
       idx.forEach(function (i) { vals.push(b[i]); });
       var r = slide(vals); gained += r.gained;
-      idx.forEach(function (i, k) { if (b[i] !== r.vals[k]) moved = true; b[i] = r.vals[k]; });
+      idx.forEach(function (i, j) { if (b[i] !== r.vals[j]) moved = true; b[i] = r.vals[j]; });
     }
     if (moved) spawn(b);
     return { moved: moved, gained: gained };
@@ -98,21 +100,36 @@
       else kit.save('game2048', id, s);
     }
   });
-  // 键盘方向键（组件在视口内时，对全部 2048 实例生效）
-  document.addEventListener('keydown', function (e) {
-    var roots = document.querySelectorAll('.otgame-game2048');
-    if (!roots.length) return;
-    var hit = false;
+  // v2.2.0：键盘方向键优先作用于当前聚焦/点击的 2048 实例，否则选视口内最靠中心的实例
+  var activeRoot = null;
+  function visibleRoot() {
+    var roots = Array.prototype.slice.call(document.querySelectorAll('.otgame-game2048'));
+    var best = null, bestD = Infinity, mid = innerHeight / 2;
     for (var i = 0; i < roots.length; i++) {
       var r = roots[i].getBoundingClientRect();
-      if (r.bottom >= 0 && r.top <= innerHeight) { hit = true; break; }
+      if (r.bottom < 0 || r.top > innerHeight) continue;
+      var d = Math.abs((r.top + r.bottom) / 2 - mid);
+      if (d < bestD) { bestD = d; best = roots[i]; }
     }
-    if (!hit) return;
+    return best;
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('.otgame-game2048') : null;
+    if (el) activeRoot = el;
+  }, { passive: true });
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
     var dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
     if (!dir) return;
+    var root = (activeRoot && activeRoot.isConnected) ? activeRoot : visibleRoot();
+    if (!root) return;
+    var r = root.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) return;
+    var el = root.querySelector('[data-oga-val="' + dir + '"]');
+    if (!el) return;
     e.preventDefault();
-    var el = roots[0].querySelector('[data-oga-val="' + dir + '"]');
-    if (el) el.click();
+    el.click();
   });
   // 手机滑动
   var touch = null;
@@ -126,7 +143,7 @@
     touch = null;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
     var dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-    var root = document.querySelector('.otgame-game2048');
+    var root = (activeRoot && activeRoot.isConnected) ? activeRoot : visibleRoot();
     var btn = root && root.querySelector('[data-oga-val="' + dir + '"]');
     if (btn) btn.click();
   }, { passive: true });
