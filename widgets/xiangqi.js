@@ -1,4 +1,4 @@
-/* 中国象棋 —— OnlyTab 小游戏组件 (v2.0.0)
+/* 中国象棋 —— OnlyTab 小游戏组件 (v2.2.0)
  * 规则引擎：BSD-2-Clause 开源项目 lengyanyu258/xiangqi.js（vendor 于 core/xiangqi-engine.js），
  * 负责合法走子、将帅照面、蹩马腿、塞象眼、将军 / 将死 / 困毙判定。
  * 本文件负责界面、人机（按难度调搜索深度）、存档、悔棋、历史与最高分。 */
@@ -7,6 +7,50 @@
   var K = window.OTGameKit; if (!K) return;
   var XQ = window.Xiangqi;
   var W = 9, H = 10;
+  // v2.2.0：用 SVG 精确绘制棋盘线、九宫米字、楚河汉界与星位；
+  // 旧 CSS 伪元素用 45° 渐变在非正方形九宫上画对角线，导致米字错位、河界无合并。
+  var XQ_CSS_ID = 'otXiangqiBoardCss';
+  function injectXqCss() {
+    if (document.getElementById(XQ_CSS_ID)) return;
+    var st = document.createElement('style');
+    st.id = XQ_CSS_ID;
+    st.textContent = [
+      '.ogX-board{background-image:none!important;}',
+      '.ogX-board::before,.ogX-board::after{display:none!important;}',
+      '.ogX-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;}',
+      '.ogX-lines .xq-ln{stroke:rgba(103,68,30,.82);stroke-width:1.6;fill:none;}',
+      '.ogX-lines .xq-txt{fill:rgba(103,68,30,.86);font-family:inherit;font-weight:700;}',
+      '.ogX-lines .xq-side{font-size:26px;letter-spacing:.2em;}',
+      '.ogX-lines .xq-river{font-size:52px;letter-spacing:.22em;}'
+    ].join('\n');
+    document.head.appendChild(st);
+  }
+  injectXqCss();
+  function boardSvg() {
+    var d = [], x, y;
+    d.push('M50 50 H850 V950 H50 Z');               // 外框
+    for (y = 50; y <= 950; y += 100) d.push('M50 ' + y + ' H850'); // 10 条横线
+    for (x = 50; x <= 850; x += 100) {
+      if (x === 50 || x === 850) d.push('M' + x + ' 50 V950');      // 两侧边线贯通
+      else { d.push('M' + x + ' 50 V450'); d.push('M' + x + ' 550 V950'); } // 河界竖线断开（合并单元格）
+    }
+    // 两个九宫的米字（九宫斜线，横竖线已由网格构成）
+    d.push('M350 50 L550 250 M550 50 L350 250');
+    d.push('M350 750 L550 950 M550 750 L350 950');
+    // 炮位 / 兵位星位折角
+    [[1,2],[7,2],[1,7],[7,7],[0,3],[2,3],[4,3],[6,3],[8,3],[0,6],[2,6],[4,6],[6,6],[8,6]].forEach(function (pt) {
+      var cx = pt[0] * 100 + 50, cy = pt[1] * 100 + 50;
+      if (pt[0] > 0) { d.push('M' + (cx-16) + ' ' + (cy-6) + ' V' + (cy-16) + ' H' + (cx-6)); d.push('M' + (cx-16) + ' ' + (cy+6) + ' V' + (cy+16) + ' H' + (cx-6)); }
+      if (pt[0] < 8) { d.push('M' + (cx+6) + ' ' + (cy-16) + ' H' + (cx+16) + ' V' + (cy-6)); d.push('M' + (cx+6) + ' ' + (cy+16) + ' H' + (cx+16) + ' V' + (cy+6)); }
+    });
+    return '<svg class="ogX-lines" viewBox="0 0 900 1000" preserveAspectRatio="none" aria-hidden="true">' +
+      '<path class="xq-ln" d="' + d.join(' ') + '"/>' +
+      '<text class="xq-txt xq-river" x="250" y="518" text-anchor="middle">楚河</text>' +
+      '<text class="xq-txt xq-river" x="650" y="518" text-anchor="middle">汉界</text>' +
+      '<text class="xq-txt xq-side" x="450" y="28" text-anchor="middle" fill="#1e293b">黑方</text>' +
+      '<text class="xq-txt xq-side" x="450" y="990" text-anchor="middle" fill="#b91c1c">红方</text>' +
+      '</svg>';
+  }
   var GLYPH = { K: '帅', A: '仕', B: '相', N: '马', R: '车', C: '炮', P: '兵', k: '将', a: '士', b: '象', n: '马', r: '车', c: '炮', p: '卒' };
   var VAL = { k: 10000, a: 130, b: 130, n: 320, r: 600, c: 330, p: 70 };
   function sq(x, y) { return String.fromCharCode(97 + x) + (9 - y); }
@@ -75,13 +119,13 @@
       for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
         var i = idx(x, y), p = b[y][x], name = sq(x, y);
         var cls = 'ogX-cell' + (s.sel === i ? ' sel' : '') + (legalSet[name] ? ' dest' : '') + (marks[i] || '');
-        var color = p && p.color === 'r' ? '#b91c1c' : '#1e293b';
+        var color = p && p.color === 'r' ? '#b91c1c' : '#111827';
         cells += '<button type="button" class="' + cls + '" data-oga="' + (s.sel === i ? 'cancel' : (p && p.color === 'r' ? 'pick' : 'dest')) + '" data-oga-val="' + i + '">' +
           '<span style="color:' + color + '">' + (p ? GLYPH[p.type] : '') + '</span></button>';
       }
       var tip = q.in_check() ? '将军！' : '';
       return '<div class="ogX"><div class="ogG-tip">你执红先 · ' + (s.over ? K.esc(s.result) : (tip || (s.sel >= 0 ? '选目标点' : '点红子')) ) + ' · ' + s.steps + ' 步</div>' +
-        '<div class="ogX-board">' + cells + '</div></div>';
+        '<div class="ogX-board">' + boardSvg() + cells + '</div></div>';
     },
     act: function (id, act, val, kit) {
       var s = kit.load('xiangqi', id, null); if (!s || s.over) return;
