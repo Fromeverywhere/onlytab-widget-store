@@ -1,17 +1,17 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "2.2.0",
-  "updated": "2026-12-22",
+  "version": "2.3.0",
+  "updated": "2026-12-27",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
   "widgets": [
     {
       "type": "ot-game-core",
       "name": "OnlyTab 小游戏运行库",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "kind": "core",
       "file": "core/ot-game-kit.js",
-      "desc": "存档/难度/历史弹窗/自适应缩放共享库"
+      "desc": "存档/难度/历史弹窗/自适应缩放共享库（自动升级修复旧缓存乱码）"
     },
     {
       "type": "chess-engine",
@@ -41,7 +41,7 @@
       "type": "game2048",
       "name": "2048",
       "kind": "widget",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "category": "games",
       "icon": "🔢",
       "file": "widgets/game2048.js",
@@ -56,11 +56,11 @@
       "type": "gomoku",
       "name": "五子棋",
       "kind": "widget",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "category": "games",
       "icon": "⚫",
       "file": "widgets/gomoku.js",
-      "desc": "15 路五子棋，棋子落在交叉点、星位对齐、三档搜索 AI、悔棋、落子记录与连五判定，双方最新手高亮",
+      "desc": "15 路五子棋，棋子落在交叉点、星位对齐、全盘必堵战术 AI、悔棋、落子记录与连五判定",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -71,11 +71,11 @@
       "type": "xiangqi",
       "name": "中国象棋",
       "kind": "widget",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "category": "games",
       "icon": "♟️",
       "file": "widgets/xiangqi.js",
-      "desc": "中国象棋，完整规则引擎（将军/将死/困毙）、三档 AI、悔棋，交叉点落子 + 双方最新手高亮",
+      "desc": "中国象棋，SVG 精确棋盘线/九宫米字/楚河汉界合并河界 + 完整规则引擎、三档 AI、悔棋",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
