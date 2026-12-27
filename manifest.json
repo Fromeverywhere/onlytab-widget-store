@@ -1,6 +1,6 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "updated": "2026-12-27",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
@@ -56,10 +56,10 @@
       "type": "gomoku",
       "name": "五子棋",
       "kind": "widget",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "category": "games",
       "icon": "⚫",
-      "file": "widgets/gomoku.js",
+      "file": "widgets/gomoku-v31.js",
       "desc": "15 路五子棋，棋子落在交叉点、星位对齐、全盘必堵战术 AI、悔棋、落子记录与连五判定",
       "author": "OnlyTab",
       "requires": [
