@@ -1,6 +1,6 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "updated": "2026-12-28",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
@@ -21,10 +21,10 @@
     {
       "type": "ot-game-core",
       "name": "OnlyTab 小游戏运行库",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "kind": "core",
       "file": "core/ot-game-kit.js",
-      "desc": "存档/难度/历史弹窗/自适应缩放共享库（浅色面板弹窗字色高对比）"
+      "desc": "存档/难度/历史弹窗/自适应缩放共享库；新增落子、吃子、跳子、出牌、2048 滑动合并动效与键盘模式基础样式"
     },
     {
       "type": "chess-engine",
@@ -54,11 +54,11 @@
       "type": "game2048",
       "name": "2048",
       "kind": "widget",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "category": "games",
       "icon": "🔢",
       "file": "widgets/game2048.js",
-      "desc": "数字合并经典游戏，支持 4×4/5×5、键盘/滑动、目标分可继续玩",
+      "desc": "数字合并经典游戏，支持 4×4/5×5、键盘/滑动、目标分可继续玩；新增滑动合并动效与键盘模式（方向键 + WASD，鼠标悬停组件内才生效）",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -69,11 +69,11 @@
       "type": "gomoku",
       "name": "五子棋",
       "kind": "widget",
-      "version": "3.1.1",
+      "version": "3.2.0",
       "category": "games",
       "icon": "⚫",
       "file": "widgets/gomoku-v31.js",
-      "desc": "15 路五子棋，棋子落在交叉点、星位对齐、全盘必堵战术 AI、悔棋、落子记录与连五判定",
+      "desc": "15 路五子棋，棋子落在交叉点、星位对齐、全盘必堵战术 AI、悔棋、落子记录与连五判定；新增落子弹入动效与五连高亮",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -84,11 +84,11 @@
       "type": "xiangqi",
       "name": "中国象棋",
       "kind": "widget",
-      "version": "2.2.0",
+      "version": "2.3.0",
       "category": "games",
       "icon": "♟️",
       "file": "widgets/xiangqi.js",
-      "desc": "中国象棋，SVG 精确棋盘线/九宫米字/楚河汉界合并河界 + 完整规则引擎、三档 AI、悔棋",
+      "desc": "中国象棋，SVG 精确棋盘线/九宫米字/楚河汉界 + 完整规则引擎、三档 AI、悔棋；新增落子/吃子动效与红色吃子落点提示",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
@@ -100,11 +100,11 @@
       "type": "chess",
       "name": "国际象棋",
       "kind": "widget",
-      "version": "2.1.1",
+      "version": "2.2.0",
       "category": "games",
       "icon": "♜",
       "file": "widgets/chess.js",
-      "desc": "国际象棋，完整规则（易位/过路兵/升变/将死）、三档 AI、悔棋；修复落点蓝点定位偏移",
+      "desc": "国际象棋，完整规则（易位/过路兵/升变/将死）、三档 AI、悔棋；新增落子/吃子动效与红色吃子落点提示",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
@@ -116,11 +116,11 @@
       "type": "guandan",
       "name": "掼蛋",
       "kind": "widget",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "category": "games",
       "icon": "🃏",
       "file": "widgets/guandan.js",
-      "desc": "4 人 2 队牌桌（你 + 对家），两副牌 27 张/人，单张/对子/三张/三带二/顺子/连对/炸弹/同花顺/王炸 + 提示与三档 AI",
+      "desc": "4 人 2 队牌桌（你 + 对家），两副牌 27 张/人，单张/对子/三张/三带二/顺子/连对/炸弹/同花顺/王炸 + 提示与三档 AI；新增出牌/不要动效",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
@@ -132,11 +132,11 @@
       "type": "checkers",
       "name": "跳棋",
       "kind": "widget",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "category": "games",
       "icon": "🔴",
       "file": "widgets/checkers.js",
-      "desc": "中国跳棋：六角星 121 孔，你执红与电脑执蓝对角开局，单步/连跳，先进满对面三角者胜；三档 AI、悔棋、高亮落点",
+      "desc": "中国跳棋：六角星 121 孔，你执红与电脑执蓝对角开局，单步/连跳，先进满对面三角者胜；三档 AI、悔棋、高亮落点；新增落子/跳子动效",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -147,11 +147,11 @@
       "type": "intlcheckers",
       "name": "国际跳棋",
       "kind": "widget",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "category": "games",
       "icon": "🟠",
       "file": "widgets/intlcheckers.js",
-      "desc": "国际标准 10×10 跳棋（20 子/方），王棋飞行、强制最大吃子与连跳、途经底线规则，三档 AI、悔棋、战绩记录",
+      "desc": "国际标准 10×10 跳棋（20 子/方），王棋飞行、强制最大吃子与连跳、途经底线规则，三档 AI、悔棋、战绩记录；新增落子/吃子/连跳动效",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core"
@@ -162,11 +162,11 @@
       "type": "shuangkou",
       "name": "双扣",
       "kind": "widget",
-      "version": "3.0.0",
+      "version": "3.1.0",
       "category": "games",
       "icon": "🂡",
       "file": "widgets/shuangkou.js",
-      "desc": "4 人 2 队牌桌（你 + 对家），两副牌 27 张/人，双扣连对/炸弹/王炸 + 提示与三档 AI",
+      "desc": "4 人 2 队牌桌（你 + 对家），两副牌 27 张/人，双扣连对/炸弹/王炸 + 提示与三档 AI；新增出牌/不要动效",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
