@@ -1,5 +1,5 @@
 /* =====================================================================
- * OTGameKit —— OnlyTab 小游戏共享运行库 (v2.1.0)
+ * OTGameKit —— OnlyTab 小游戏共享运行库 (v2.2.0)
  * 由「OnlyTab 小组件商城」提供。所有小游戏组件共用本库：
  *   - localStorage 按用户 + 游戏类型缓存对局（关网页再开继续）
  *   - 难度 / 历史记录 / 最高分：原生可点击弹窗（不再把 HTML 当文本显示）
@@ -9,8 +9,8 @@
  * ===================================================================== */
 (function () {
   'use strict';
-  if (window.OTGameKit && window.OTGameKit.version === '2.1.0') return;
-  var K = { version: '2.1.0' };
+  if (window.OTGameKit && window.OTGameKit.version === '2.2.0') return;
+  var K = { version: '2.2.0' };
   var PFX = 'otgame_v1_';
   var REG = {};
   var BOUND = false;
@@ -294,16 +294,20 @@
       '.og-dlg button:hover{filter:brightness(1.2);}',
       '.og-dlg-choices{display:flex;flex-wrap:wrap;gap:8px;}',
       '.og-dlg-choice.on{border-color:#60a5fa;background:#2563eb;color:#fff;}',
-      '.og-dlg-note{opacity:.72;margin-top:12px;font-size:12px;}',
+      '.og-dlg-note{color:rgba(234,241,255,.9);margin-top:12px;font-size:12px;}',
+      'body.panel-light .og-dlg-note{color:#475569;}',
       '.og-dlg-best{padding:10px 12px;border-radius:10px;background:rgba(96,165,250,.12);margin-bottom:12px;}',
       '.og-dlg-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.09);}',
       'body.panel-light .og-dlg-row{border-bottom-color:rgba(15,23,42,.08);}',
       '.og-dlg-row b{color:#7dd3fc;}',
       'body.panel-light .og-dlg-row b{color:#2563eb;}',
-      '.og-dlg-row small{opacity:.6;white-space:nowrap;}',
-      '.og-dlg-empty{opacity:.65;padding:14px 0;}',
-      '.og-dlg-clear{margin-right:auto;border-color:rgba(239,68,68,.5)!important;color:#ff9c9c!important;}'
-    ].join('\n');
+      '.og-dlg-row small{color:rgba(234,241,255,.82);white-space:nowrap;}',
+      'body.panel-light .og-dlg-row small{color:#64748b;}',
+      '.og-dlg-empty{color:rgba(234,241,255,.86);padding:14px 0;}',
+      'body.panel-light .og-dlg-empty{color:#475569;}',
+      '.og-dlg-clear{margin-right:auto;border-color:rgba(239,68,68,.5)!important;color:#fca5a5!important;}',
+      'body.panel-light .og-dlg-clear{color:#dc2626!important;border-color:rgba(220,38,38,.45)!important;}',
+      'body.panel-light .og-dlg .og-dlg-choice.on{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important;}'    ].join('\n');
     document.head.appendChild(st);
   }
   function dialog(title, build) {
