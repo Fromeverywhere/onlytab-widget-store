@@ -1,17 +1,17 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "2.3.1",
-  "updated": "2026-12-27",
+  "version": "2.3.2",
+  "updated": "2026-12-28",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
   "widgets": [
     {
       "type": "ot-game-core",
       "name": "OnlyTab 小游戏运行库",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "kind": "core",
       "file": "core/ot-game-kit.js",
-      "desc": "存档/难度/历史弹窗/自适应缩放共享库（自动升级修复旧缓存乱码）"
+      "desc": "存档/难度/历史弹窗/自适应缩放共享库（浅色面板弹窗字色高对比）"
     },
     {
       "type": "chess-engine",
