@@ -107,6 +107,8 @@
       var q = game(s.fen), b = q.board();
       var legalSet = {};
       if (s.sel >= 0) legal(q).forEach(function (m) { if (m.from === sq(s.sel % W, Math.floor(s.sel / W))) legalSet[m.to] = 1; });
+      var animOn = K.animOn ? K.animOn(s, 1000) : false;
+      var anim = (animOn && s.anim) ? s.anim : null;
       var marks = {};
       [['lastMe', 'me'], ['lastCpu', 'cpu']].forEach(function (pair) {
         var m = s[pair[0]];
@@ -118,7 +120,12 @@
       var cells = '';
       for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
         var i = idx(x, y), p = b[y][x], name = sq(x, y);
-        var cls = 'ogX-cell' + (s.sel === i ? ' sel' : '') + (legalSet[name] ? ' dest' : '') + (marks[i] || '');
+        var isDest = !!legalSet[name];
+        var cls = 'ogX-cell' + (s.sel === i ? ' sel' : '') + (isDest ? ' dest' : '') + (isDest && p ? ' cap' : '') + (marks[i] || '');
+        if (anim) {
+          if (anim.to === name) cls += ' anim-land' + (anim.cap ? ' anim-cap' : '');
+          if (anim.from === name) cls += ' anim-from';
+        }
         var color = p && p.color === 'r' ? '#b91c1c' : '#111827';
         cells += '<button type="button" class="' + cls + '" data-oga="' + (s.sel === i ? 'cancel' : (p && p.color === 'r' ? 'pick' : 'dest')) + '" data-oga-val="' + i + '">' +
           '<span style="color:' + color + '">' + (p ? GLYPH[p.type] : '') + '</span></button>';
@@ -143,8 +150,10 @@
       if (!ms.length) return;
       s.hist = s.hist || []; s.hist.push(s.fen);
       if (s.hist.length > 80) s.hist.shift();
+      var ct = xy(name), capByMe = !!(q.board()[ct.y] && q.board()[ct.y][ct.x]);
       q.move(ms[0]); s.fen = q.fen(); s.sel = -1; s.steps++;
       s.last = s.lastMe = { from: from, to: name, who: 'me' };
+      s.anim = { at: Date.now(), from: from, to: name, cap: capByMe, who: 'me' };
       if (q.game_over()) {
         var result = q.in_checkmate() ? '🎉 你赢了！' : (q.in_stalemate() ? '和棋' : '和棋');
         kit.finish('xiangqi', id, s, result, s.steps, '难度 ' + s.diff, q.in_checkmate());
@@ -152,8 +161,10 @@
       }
       var m = pickMove(q, kit.getDiff('xiangqi', id, 'normal'));
       if (m) {
+        var cp = xy(m.to), capByCpu = !!(q.board()[cp.y] && q.board()[cp.y][cp.x]);
         q.move(m); s.fen = q.fen(); s.steps++;
         s.last = s.lastCpu = { from: m.from, to: m.to, who: 'cpu' };
+        s.anim = { at: Date.now(), from: m.from, to: m.to, cap: capByCpu, who: 'cpu' };
         if (q.game_over()) {
           var r2 = q.in_checkmate() ? '💻 电脑赢了' : '和棋';
           kit.finish('xiangqi', id, s, r2, s.steps, '难度 ' + s.diff, false);
@@ -169,6 +180,7 @@
       s.fen = s.hist.pop();
       s.steps = Math.max(0, s.steps - 2);
       s.sel = -1; s.last = s.lastMe = s.lastCpu = null; s.over = false; s.result = ''; s.recorded = false;
+      s.anim = null;
       kit.save('xiangqi', id, s);
     }
   });
