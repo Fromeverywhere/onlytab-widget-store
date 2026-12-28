@@ -30,7 +30,8 @@
     if (!play) {
       s.passCount++;
       s.mark[seat] = '不要';
-      if (s.passCount >= 3) { s.last = []; s.lastSeat = -1; s.passCount = 0; s.mark = ['', '', '', '']; }
+      s.animAt = Date.now(); s.animSeat = seat; s.animKind = 'pass';
+      if (s.passCount >= 3) { s.last = []; s.lastSeat = -1; s.passCount = 0; s.mark = ['', '', '', '']; s.animAt = 0; }
       runAI(s, (seat + 1) % SEATS, kit, id);
       return;
     }
@@ -39,6 +40,7 @@
     s.lastSeat = seat;
     s.passCount = 0;
     s.mark[seat] = '出了 ' + C.comboName(play.combo);
+    s.animAt = Date.now(); s.animSeat = seat; s.animKind = 'play'; s.animCombo = C.comboName(play.combo);
     if (!s.hands[seat].length) { s.turn = seat; finishWin(s, seat, kit, id); return; }
     runAI(s, (seat + 1) % SEATS, kit, id);
   }
@@ -49,10 +51,12 @@
     var bn = Math.min(cnt, 10);
     for (var i = 0; i < bn; i++) backs += '<span class="ogP-back mini"></span>';
     var cls = 'ogP-seat seat-' + seat + (seat === 2 ? ' ally' : '') + (s.turn === seat && !s.over ? ' turn' : '');
+    var animCls = '';
+    if (K.animOn && K.animOn(s, 1100) && s.animSeat === seat) animCls = s.animKind === 'pass' ? ' anim-pass' : ' anim-mark';
     return '<div class="' + cls + '">' +
       '<div class="ogP-seat-hd"><b>' + roleName(seat) + '</b><span>' + cnt + ' 张</span></div>' +
       '<div class="ogP-backs">' + backs + '</div>' +
-      '<div class="ogP-mark">' + K.esc(s.mark[seat] || '') + '</div></div>';
+      '<div class="ogP-mark' + animCls + '">' + K.esc(s.mark[seat] || '') + '</div></div>';
   }
   K.register(TYPE, {
     name: '掼蛋', icon: '🃏', span: 6, rowSpan: 5, maxScale: 1.25,
@@ -65,6 +69,7 @@
     },
     view: function (id, s) {
       var lc = lastCombo(s);
+      var playAnim = !!(K.animOn && K.animOn(s, 1100) && s.animKind === 'play');
       var playCards = s.last.length ? s.last.map(function (c) {
         return '<span class="ogP-card mini ' + (C.isRed(c) ? 'red' : 'black') + '">' + C.cardFace(c) + '</span>';
       }).join('') : '<span class="ogP-empty">等待出牌</span>';
@@ -74,8 +79,8 @@
       h += '<div class="ogP-table">' +
         seatHTML(s, 2) +
         '<div class="ogP-mid">' + seatHTML(s, 3) +
-          '<div class="ogP-play"><span class="ogP-play-label">' + K.esc(who) + (lc ? ' · ' + K.esc(C.comboName(lc)) : '') + '</span>' +
-          '<div class="ogP-play-cards">' + playCards + '</div></div>' +
+          '<div class="ogP-play"><span class="ogP-play-label' + (playAnim ? ' anim-in' : '') + '">' + K.esc(who) + (lc ? ' · ' + K.esc(C.comboName(lc)) : '') + '</span>' +
+          '<div class="ogP-play-cards' + (playAnim ? ' anim-in' : '') + '">' + playCards + '</div></div>' +
           seatHTML(s, 1) + '</div>' +
         '<div class="ogP-seat seat-0' + (s.turn === 0 && !s.over ? ' turn' : '') + '"><div class="ogP-seat-hd"><b>你</b><span>' + s.hands[0].length + ' 张</span></div></div>' +
         '</div>';
@@ -111,7 +116,8 @@
       if (act === 'pass') {
         if (!s.last.length || s.lastSeat === 0) { s.tip = '你是本轮先手，不能不要'; kit.save(TYPE, id, s); return; }
         s.mark[0] = '不要'; s.passCount++;
-        if (s.passCount >= 3) { s.last = []; s.lastSeat = -1; s.passCount = 0; s.mark = ['', '', '', '']; }
+        s.animAt = Date.now(); s.animSeat = 0; s.animKind = 'pass';
+        if (s.passCount >= 3) { s.last = []; s.lastSeat = -1; s.passCount = 0; s.mark = ['', '', '', '']; s.animAt = 0; }
         s.sel = []; s.tip = '你不要';
         runAI(s, 1, kit, id);
         if (!s.over) kit.save(TYPE, id, s);
@@ -125,6 +131,7 @@
       s.hands[0] = s.hands[0].filter(function (x) { return s.sel.indexOf(x) < 0; });
       s.last = chosen; s.lastSeat = 0; s.passCount = 0; s.steps++; s.sel = []; s.hint = -1;
       s.mark = ['出了 ' + C.comboName(cb), '', '', ''];
+      s.animAt = Date.now(); s.animSeat = 0; s.animKind = 'play'; s.animCombo = C.comboName(cb);
       s.tip = '你出了' + C.comboName(cb);
       if (!s.hands[0].length) { s.turn = 0; finishWin(s, 0, kit, id); return; }
       runAI(s, 1, kit, id);
