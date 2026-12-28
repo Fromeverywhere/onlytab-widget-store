@@ -253,6 +253,7 @@
     s.half = snap.half; s.steps = snap.steps;
     s.lastMe = snap.lastMe; s.lastCpu = snap.lastCpu;
     s.sel = -1; s.path = []; s.cands = [];
+    s.anim = null;
     s.over = false; s.result = ''; s.recorded = false;
   }
   function coordName(i) {
@@ -282,6 +283,9 @@
     s.lastCpu = null;
     s.steps = (s.steps || 0) + 1;
     s.sel = -1; s.path = []; s.cands = [];
+    s.anim = { at: Date.now(), from: fullMove.path[0], to: fullMove.path[fullMove.path.length - 1],
+      caps: fullMove.caps.slice(), path: fullMove.path.slice(), who: 'me',
+      jump: fullMove.caps.length > 0 || fullMove.path.length > 2 };
     s.half = bumpHalf(s.half, movingP, fullMove.caps.length);
     if (s.half >= 80) { kit.finish(TYPE, id, s, '和棋（40 回合未吃子或未走兵）', s.steps, '长局自然限着', false); return; }
     if (!countSide(s.board, -1) || !legalMoves(s.board, -1).length) {
@@ -294,6 +298,9 @@
       var cpuP = applyMove(s.board, cpu);
       s.last = { from: cpu.path[0], to: cpu.path[cpu.path.length - 1] };
       s.lastCpu = { from: s.last.from, to: s.last.to, who: 'cpu' };
+      s.anim = { at: Date.now(), from: cpu.path[0], to: cpu.path[cpu.path.length - 1],
+        caps: cpu.caps.slice(), path: cpu.path.slice(), who: 'cpu',
+        jump: cpu.caps.length > 0 || cpu.path.length > 2 };
       s.half = bumpHalf(s.half, cpuP, cpu.caps.length);
       s.steps = (s.steps || 0) + 1;
     }
@@ -328,6 +335,7 @@
       }
       var lastTo = -1, lastFrom = -1;
       if (s.last && typeof s.last.from === 'number') { lastFrom = s.last.from; lastTo = s.last.to; }
+      var anim = (K.animOn && K.animOn(s, 1100) && s.anim) ? s.anim : null;
       var cells = '';
       for (var i = 0; i < 100; i++) {
         var p = s.board[i], dark = isDark(i);
@@ -336,6 +344,12 @@
         else if (i === lastTo) cls += ' last-to';
         else if (i === lastFrom) cls += ' last-from';
         if (nextSet[i]) cls += ' dest' + (p ? ' cap' : '');
+        if (anim) {
+          if (i === anim.to) cls += ' anim-land' + (anim.jump ? ' jump' : '');
+          if (i === anim.from) cls += ' anim-from';
+          if (anim.caps && anim.caps.indexOf(i) > -1) cls += ' anim-cap';
+          if (anim.path && anim.path.indexOf(i) > -1 && i !== anim.from && i !== anim.to) cls += ' anim-via';
+        }
         var pc = p ? '<span class="ogIC-pc ' + (p > 0 ? 'w' : 'b') + (Math.abs(p) === 2 ? ' k' : '') + '"></span>' : '';
         cells += '<button type="button" class="' + cls + '" data-oga="cell" data-oga-val="' + i + '" aria-label="' + coordName(i) + '">' + pc + '</button>';
       }
