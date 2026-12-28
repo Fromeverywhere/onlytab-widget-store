@@ -111,6 +111,20 @@
     }
     return false;
   }
+  // v3.2.0：连五连线（用于落子动效与五连高亮）
+  function winLineAt(b, x, y, p) {
+    for (var d = 0; d < DIRS.length; d++) {
+      var dx = DIRS[d][0], dy = DIRS[d][1], cells = [y * N + x];
+      [[dx, dy], [-dx, -dy]].forEach(function (dir) {
+        for (var s = 1; s <= 4; s++) {
+          var xx = x + dir[0] * s, yy = y + dir[1] * s;
+          if (inb(xx, yy) && b[yy * N + xx] === p) cells.push(yy * N + xx); else break;
+        }
+      });
+      if (cells.length >= 5) return cells;
+    }
+    return [];
+  }
   K.register('gomoku', {
     name: '五子棋', icon: '⚫', span: 5, rowSpan: 5, undoable: true,
     diffs: [{ v: 'easy', n: '简单', desc: '贪心随机落子，适合练手' }, { v: 'normal', n: '普通', desc: '2 层搜索，会进攻也会防守' }, { v: 'hard', n: '困难', desc: '3 层搜索 + 剪枝，尽量堵住你的连五' }],
@@ -118,10 +132,14 @@
     scoreLabel: function (n) { return n + ' 手'; }, lowerBetter: true,
     create: function () { return { board: board(), moves: 0, over: false, result: '', recorded: false, last: -1, lastB: -1, lastW: -1, hist: [] }; },
     view: function (id, s) {
+      var animOn = K.animOn ? K.animOn(s, 950) : false;
+      var dropAt = (animOn && s.anim) ? s.anim.drop : -1;
+      var wins = s.winLine || [];
       var cells = '';
       for (var i = 0; i < N * N; i++) {
         var v = s.board[i];
-        var cls = 'ogG-cell' + (s.last === i ? ' last' : '') + (s.lastB === i ? ' last-b' : '') + (s.lastW === i ? ' last-w' : '') + (v || s.over ? ' used' : '');
+        var cls = 'ogG-cell' + (s.last === i ? ' last' : '') + (s.lastB === i ? ' last-b' : '') + (s.lastW === i ? ' last-w' : '') + (v || s.over ? ' used' : '') +
+          (i === dropAt ? ' anim-drop' : '') + (wins.indexOf(i) > -1 ? ' win' : '');
         cells += '<button type="button" class="' + cls + '" data-oga="put" data-oga-val="' + i + '">' +
           (v ? '<span class="ogG-piece ' + (v === 1 ? 'p1' : 'p2') + '"></span>' : '') + '</button>';
       }
@@ -136,11 +154,13 @@
       if (isNaN(i) || i < 0 || i >= N * N || s.board[i]) return;
       s.board[i] = 1; s.moves++; s.last = i; s.lastB = i; s.hist = s.hist || []; s.hist.push(i);
       var x = i % N, y = Math.floor(i / N);
-      if (win(s.board, x, y, 1)) { kit.finish('gomoku', id, s, '🎉 你赢了！', s.moves, '难度 ' + s.diff, true); return; }
+      s.anim = { at: Date.now(), drop: i, who: 1 };
+      if (win(s.board, x, y, 1)) { s.winLine = winLineAt(s.board, x, y, 1); kit.finish('gomoku', id, s, '🎉 你赢了！', s.moves, '难度 ' + s.diff, true); return; }
       var m = ai(s.board, kit.getDiff('gomoku', id, 'normal'));
       if (m) {
         s.board[m.i] = 2; s.moves++; s.last = m.i; s.lastW = m.i; s.hist.push(m.i);
-        if (win(s.board, m.x, m.y, 2)) { kit.finish('gomoku', id, s, '💻 电脑赢了', s.moves, '难度 ' + s.diff, false); return; }
+        s.anim = { at: Date.now(), drop: m.i, who: 2 };
+        if (win(s.board, m.x, m.y, 2)) { s.winLine = winLineAt(s.board, m.x, m.y, 2); kit.finish('gomoku', id, s, '💻 电脑赢了', s.moves, '难度 ' + s.diff, false); return; }
       }
       if (s.moves >= N * N) { kit.finish('gomoku', id, s, '平局', s.moves, '棋盘已满', false); return; }
       kit.save('gomoku', id, s);
@@ -156,7 +176,7 @@
       s.lastB = -1; s.lastW = -1;
       s.hist.forEach(function (j, k) { if (k % 2 === 0) s.lastB = j; else s.lastW = j; });
       s.last = s.hist.length ? s.hist[s.hist.length - 1] : -1;
-      s.over = false; s.result = ''; s.recorded = false;
+      s.over = false; s.result = ''; s.recorded = false; s.winLine = []; s.anim = null;
       kit.save('gomoku', id, s);
     }
   });
