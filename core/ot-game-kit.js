@@ -1,5 +1,5 @@
 /* =====================================================================
- * OTGameKit —— OnlyTab 小游戏共享运行库 (v2.2.0)
+ * OTGameKit —— OnlyTab 小游戏共享运行库 (v2.3.0)
  * 由「OnlyTab 小组件商城」提供。所有小游戏组件共用本库：
  *   - localStorage 按用户 + 游戏类型缓存对局（关网页再开继续）
  *   - 难度 / 历史记录 / 最高分：原生可点击弹窗（不再把 HTML 当文本显示）
@@ -9,11 +9,88 @@
  * ===================================================================== */
 (function () {
   'use strict';
-  if (window.OTGameKit && window.OTGameKit.version === '2.2.0') return;
-  var K = { version: '2.2.0' };
+  if (window.OTGameKit && window.OTGameKit.version === '2.3.0') return;
+  var K = { version: '2.3.0' };
   var PFX = 'otgame_v1_';
   var REG = {};
   var BOUND = false;
+
+  // v2.3.0：小游戏统一动效（落子 / 吃子 / 跳子 / 出牌 / 2048 滑动合并 / 键盘模式开关）
+  function injectAnimCss() {
+    try {
+      if (!document.head || document.getElementById('otGameAnimCss')) return;
+      var ast = document.createElement('style');
+      ast.id = 'otGameAnimCss';
+      ast.textContent = [
+        '@keyframes ogLand{0%{transform:scale(1.5) translateY(-14%);filter:brightness(1.6)}60%{transform:scale(.92)}100%{transform:scale(1)}}',
+        '@keyframes ogHop{0%{transform:translateY(-30%) scale(1.22)}55%{transform:translateY(-8%) scale(1.06)}100%{transform:translateY(0) scale(1)}}',
+        '@keyframes ogDropIn{0%{transform:translateY(-64%) scale(1.35);opacity:.25}65%{transform:translateY(6%) scale(.94);opacity:1}100%{transform:none;opacity:1}}',
+        '@keyframes ogRingOut{0%{box-shadow:inset 0 0 0 3px rgba(251,191,36,.95),inset 0 0 16px rgba(251,191,36,.55)}100%{box-shadow:inset 0 0 0 0 rgba(251,191,36,0)}}',
+        '@keyframes ogCapBurst{0%{opacity:0;transform:translate(-50%,-50%) scale(.35)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(2.1)}}',
+        '@keyframes ogWinPulse{0%{box-shadow:0 0 0 2px #f59e0b,0 0 8px rgba(245,158,11,.8)}100%{box-shadow:0 0 0 3px #ef4444,0 0 18px rgba(239,68,68,.95)}}',
+        '@keyframes ogTileIn{0%{transform:scale(.35);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}',
+        '@keyframes ogTileMerge{0%{transform:scale(1)}45%{transform:scale(1.22);filter:brightness(1.18)}100%{transform:scale(1)}}',
+        '@keyframes ogSlideL{0%{transform:translateX(26px);opacity:.45}100%{transform:none;opacity:1}}',
+        '@keyframes ogSlideR{0%{transform:translateX(-26px);opacity:.45}100%{transform:none;opacity:1}}',
+        '@keyframes ogSlideU{0%{transform:translateY(26px);opacity:.45}100%{transform:none;opacity:1}}',
+        '@keyframes ogSlideD{0%{transform:translateY(-26px);opacity:.45}100%{transform:none;opacity:1}}',
+        '@keyframes ogCardPlay{0%{transform:translateY(34px) scale(.7) rotate(-8deg);opacity:0}60%{transform:translateY(-5px) scale(1.06) rotate(2deg);opacity:1}100%{transform:none;opacity:1}}',
+        '@keyframes ogLabelPop{0%{transform:scale(.7);opacity:0}55%{transform:scale(1.15);opacity:1}100%{transform:none;opacity:1}}',
+        '@keyframes ogGainFloat{0%{opacity:0;transform:translateY(6px) scale(.7)}25%{opacity:1;transform:translateY(-4px) scale(1.12)}100%{opacity:0;transform:translateY(-22px) scale(.95)}}',
+        '@keyframes ogKbdPulse{0%,100%{box-shadow:0 0 0 0 rgba(96,165,250,.0)}50%{box-shadow:0 0 0 4px rgba(96,165,250,.35)}}',
+        /* 棋类：落子 / 吃子 / 跳子 / 来源格脉动 */
+        '.ogCh-cell.anim-land span,.ogX-cell.anim-land span,.ogIC-cell.anim-land .ogIC-pc,.ogC-cell.anim-land .ogC-piece{animation:ogLand .4s cubic-bezier(.2,1.2,.4,1)}',
+        '.ogIC-cell.anim-land.jump .ogIC-pc,.ogC-cell.anim-land.jump .ogC-piece{animation:ogHop .5s cubic-bezier(.25,.9,.35,1)}',
+        '.ogG-cell.anim-drop .ogG-piece{animation:ogDropIn .42s cubic-bezier(.2,1.1,.35,1)}',
+        '.ogG-cell.win .ogG-piece{animation:ogWinPulse .7s ease-in-out infinite alternate;z-index:3}',
+        '.ogCh-cell.anim-from,.ogX-cell.anim-from,.ogIC-cell.anim-from,.ogC-cell.anim-from{animation:ogRingOut .72s ease-out}',
+        '.ogCh-cell.anim-cap::before,.ogX-cell.anim-cap::before,.ogIC-cell.anim-cap::before,.ogC-cell.anim-cap::before{content:"";position:absolute;left:50%;top:50%;width:82%;aspect-ratio:1;border-radius:50%;border:3px solid #ef4444;box-shadow:0 0 12px rgba(239,68,68,.85);pointer-events:none;z-index:3;animation:ogCapBurst .55s ease-out forwards}',
+        '.ogIC-cell.anim-via::before,.ogC-cell.anim-via::before{content:"";position:absolute;left:50%;top:50%;width:56%;aspect-ratio:1;border-radius:50%;border:2px dashed #fbbf24;pointer-events:none;z-index:1;animation:ogCapBurst .6s ease-out forwards}',
+        /* 吃子落点提示：红色靶环，与普通移动蓝点区分 */
+        '.ogCh-cell.dest.cap::after{width:78%;height:78%;background:transparent;border:3px solid #dc2626;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 0 8px rgba(220,38,38,.6)!important;box-sizing:border-box}',
+        '.ogX-cell.dest.cap::after{width:80%;height:80%;background:transparent;border:3px solid #dc2626;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.6),0 0 8px rgba(220,38,38,.55)}',
+        /* 2048：滑动合并、得分浮字、键盘模式开关 */
+        '.og2048-top{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;}',
+        '.og2048-kbd{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;opacity:.85;cursor:pointer;user-select:none;white-space:nowrap;}',
+        '.og2048-kbd input{position:absolute;opacity:0;width:0;height:0;pointer-events:none;}',
+        '.og2048-switch{position:relative;display:inline-block;width:30px;height:16px;border-radius:999px;background:rgba(127,158,199,.4);transition:background .18s;flex:0 0 auto;}',
+        '.og2048-switch::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .18s;}',
+        '.og2048-kbd input:checked+.og2048-switch{background:#2563eb;}',
+        '.og2048-kbd input:checked+.og2048-switch::after{transform:translateX(14px);}',
+        '.og2048.kbd-on .og2048-kbd{opacity:1;color:#2563eb;font-weight:700;}',
+        'body.panel-light .og2048.kbd-on .og2048-kbd{color:#1d4ed8;}',
+        '.og2048-cell.d-0{animation:ogTileIn .26s cubic-bezier(.2,.9,.3,1);}',
+        '.og2048-cell.d-left{animation-name:ogSlideL;animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.9,.3,1);}',
+        '.og2048-cell.d-right{animation-name:ogSlideR;animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.9,.3,1);}',
+        '.og2048-cell.d-up{animation-name:ogSlideU;animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.9,.3,1);}',
+        '.og2048-cell.d-down{animation-name:ogSlideD;animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.9,.3,1);}',
+        '.og2048-cell.tile-merge{animation:ogTileMerge .34s cubic-bezier(.2,1.2,.4,1);z-index:1;}',
+        '.og2048-grid{position:relative;}',
+        '.og2048-gain{position:absolute;right:6px;top:22px;font-size:13px;font-weight:800;color:#fbbf24;text-shadow:0 1px 4px rgba(0,0,0,.5);pointer-events:none;animation:ogGainFloat .8s ease-out forwards;}',
+        /* 牌类：出牌 / 不要 / 桌标弹入 */
+        '.ogP-play-cards.anim-in .ogP-card{animation:ogCardPlay .42s cubic-bezier(.2,1.2,.4,1) both;}',
+        '.ogP-play-cards.anim-in .ogP-card:nth-child(2){animation-delay:.045s}',
+        '.ogP-play-cards.anim-in .ogP-card:nth-child(3){animation-delay:.09s}',
+        '.ogP-play-cards.anim-in .ogP-card:nth-child(4){animation-delay:.135s}',
+        '.ogP-play-cards.anim-in .ogP-card:nth-child(5){animation-delay:.18s}',
+        '.ogP-play-cards.anim-in .ogP-card:nth-child(6){animation-delay:.225s}',
+        '.ogP-play-cards.anim-in .ogP-card:nth-child(7){animation-delay:.27s}',
+        '.ogP-play-cards.anim-in .ogP-card:nth-child(n+8){animation-delay:.315s}',
+        '.ogP-play-label.anim-in{animation:ogLabelPop .42s ease both;color:#fbbf24;opacity:1;font-weight:700;}',
+        '.ogP-mark.anim-mark{animation:ogLabelPop .4s ease both;color:#fde68a;}',
+        '.ogP-mark.anim-pass{animation:ogLabelPop .4s ease both;color:#93c5fd;}',
+        '.ogP-card.on{animation:ogLabelPop .18s ease both;}'
+      ].join('\n');
+      document.head.appendChild(ast);
+    } catch (e) {}
+  }
+  injectAnimCss();
+  if (!document.head) { try { document.addEventListener('DOMContentLoaded', injectAnimCss); } catch (e) {} }
+  // 最近一次操作是否仍在动效窗口内
+  K.animOn = function (s, ms) {
+    var t = s && (s.animAt || (s.anim && s.anim.at));
+    return !!(t && (Date.now() - t) < (ms || 1000));
+  };
 
   // ---------- 通用工具 ----------
   K.esc = function (s) {
