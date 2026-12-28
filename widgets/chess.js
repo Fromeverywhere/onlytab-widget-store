@@ -88,12 +88,19 @@
         var fromName = String.fromCharCode(97 + sx) + (8 - sy);
         if (b[sy][sx]) legal(c).forEach(function (m) { if (m.from === fromName) legalSet[m.to] = 1; });
       }
+      // v2.2.0：落子 / 吃子动效（仅在最近一步的动效窗口内播放）
+      var animOn = K.animOn ? K.animOn(s, 1000) : false;
+      var anim = (animOn && s.anim) ? s.anim : null;
       var cells = '';
       for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) {
         var i = idx(x, y), p = b[y][x];
         var name = String.fromCharCode(97 + x) + (8 - y);
         var isDest = !!legalSet[name];
-        var cls = 'ogCh-cell' + ((x + y) % 2 === 1 ? ' dark' : '') + (s.sel === i ? ' sel' : '') + (isDest ? ' dest' : '') + (marks[i] || '');
+        var cls = 'ogCh-cell' + ((x + y) % 2 === 1 ? ' dark' : '') + (s.sel === i ? ' sel' : '') + (isDest ? ' dest' : '') + (isDest && p ? ' cap' : '') + (marks[i] || '');
+        if (anim) {
+          if (anim.to === name) cls += ' anim-land' + (anim.cap ? ' anim-cap' : '');
+          if (anim.from === name) cls += ' anim-from';
+        }
         var color = p && p.color === 'w' ? '#f8fafc' : '#0f172a';
         var actCode = s.sel === i ? 'cancel' : (isDest ? 'dest' : (p && p.color === 'w' ? 'pick' : 'noop'));
         cells += '<button type="button" class="' + cls + '" data-oga="' + actCode + '" data-oga-val="' + i + '">' +
@@ -122,8 +129,10 @@
       if (!ms.length) return;
       s.hist = s.hist || []; s.hist.push(s.fen);
       if (s.hist.length > 80) s.hist.shift();
+      var capByMe = !!cell;
       doMove(c, ms[0]); s.fen = c.fen(); s.sel = -1; s.steps++;
       s.last = s.lastMe = { from: fromName, to: name, who: 'me' };
+      s.anim = { at: Date.now(), from: fromName, to: name, cap: capByMe, who: 'me' };
       if (c.game_over()) {
         var result = c.in_checkmate() ? '🎉 你赢了！' : (c.in_stalemate() ? '和棋（逼和）' : '和棋');
         kit.finish('chess', id, s, result, s.steps, '难度 ' + s.diff, c.in_checkmate());
@@ -131,8 +140,11 @@
       }
       var m = pickMove(c, kit.getDiff('chess', id, 'normal'));
       if (m) {
+        var cty = 8 - parseInt(m.to.slice(1), 10), ctx2 = m.to.charCodeAt(0) - 97;
+        var capByCpu = !!(c.board()[cty] && c.board()[cty][ctx2]);
         doMove(c, m); s.fen = c.fen(); s.steps++;
         s.last = s.lastCpu = { from: m.from, to: m.to, who: 'cpu' };
+        s.anim = { at: Date.now(), from: m.from, to: m.to, cap: capByCpu, who: 'cpu' };
         if (c.game_over()) {
           var r2 = c.in_checkmate() ? '💻 电脑赢了' : (c.in_stalemate() ? '和棋（逼和）' : '和棋');
           kit.finish('chess', id, s, r2, s.steps, '难度 ' + s.diff, false);
@@ -148,6 +160,7 @@
       s.fen = s.hist.pop();
       s.steps = Math.max(0, s.steps - 2);
       s.sel = -1; s.last = s.lastMe = s.lastCpu = null; s.over = false; s.result = ''; s.recorded = false;
+      s.anim = null;
       kit.save('chess', id, s);
     }
   });
