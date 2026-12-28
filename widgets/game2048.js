@@ -68,11 +68,24 @@
     },
     view: function (id, s) {
       var n = sizeOf(s.diff);
-      var cells = s.board.map(function (v) {
-        return '<div class="og2048-cell" style="background:' + color(v) + ';color:' + (v >= 8 ? '#fff' : '#5a4a38') + '">' + (v || '') + '</div>';
+      var animOn = K.animOn ? K.animOn(s, 700) : false;
+      var anim = (animOn && s.anim) ? s.anim : null;
+      var cells = s.board.map(function (v, i) {
+        var extra = '';
+        if (anim && v > 0) {
+          var pv = (anim.prev && anim.prev[i] != null) ? anim.prev[i] : v;
+          if (pv > 0 && v !== pv && v === pv * 2) extra = ' tile-merge';
+          else if (pv === 0) extra = ' d-0';
+          else if (v !== pv) extra = ' tile-slide d-' + (anim.dir || '0');
+        }
+        return '<div class="og2048-cell' + extra + '" style="background:' + color(v) + ';color:' + (v >= 8 ? '#fff' : '#5a4a38') + '">' + (v || '') + '</div>';
       }).join('');
-      var h = '<div class="og2048"><div class="og2048-score">得分 <b>' + s.score + '</b> · 目标 ' + targetOf(s.diff) + '</div>' +
-        '<div class="og2048-grid" style="grid-template-columns:repeat(' + n + ',1fr)">' + cells + '</div>';
+      var h = '<div class="og2048' + (s.kbd ? ' kbd-on' : '') + '"><div class="og2048-top">' +
+        '<div class="og2048-score">得分 <b>' + s.score + '</b> · 目标 ' + targetOf(s.diff) + '</div>' +
+        '<label class="og2048-kbd" title="开启后需把鼠标停在组件内，方向键 / WASD 才生效（防误触）">' +
+        '<input type="checkbox" data-oga="kbd"' + (s.kbd ? ' checked' : '') + ' /><span class="og2048-switch"></span><span>键盘模式</span></label></div>' +
+        '<div class="og2048-grid" style="grid-template-columns:repeat(' + n + ',1fr)">' + cells +
+        (anim && anim.gain > 0 ? '<span class="og2048-gain">+' + anim.gain + '</span>' : '') + '</div>';
       if (s.won && !s.keepPlaying) h += '<div class="og2048-over">🎉 达成 ' + targetOf(s.diff) + '！<button type="button" data-oga="continue">继续玩</button></div>';
       else if (s.over) h += '<div class="og2048-over">无路可走 · 点「↻ 新局」再来</div>';
       h += '<div class="og2048-pad">' +
@@ -80,16 +93,19 @@
         '<button type="button" data-oga="mv" data-oga-val="up">↑</button>' +
         '<button type="button" data-oga="mv" data-oga-val="down">↓</button>' +
         '<button type="button" data-oga="mv" data-oga-val="right">→</button>' +
-        '</div><div class="og2048-hint">方向键 / 滑动 / 点箭头移动 · 相同数字合并</div></div>';
+        '</div><div class="og2048-hint">方向键 / WASD（需开启键盘模式并把鼠标停在组件内）· 滑动 / 点箭头 · 相同数字合并</div></div>';
       return h;
     },
     act: function (id, act, val, kit) {
-      var s = kit.load('game2048', id, null); if (!s || s.over) return;
+      var s = kit.load('game2048', id, null); if (!s) return;
+      if (act === 'kbd') { s.kbd = !s.kbd; kit.save('game2048', id, s); return; }
+      if (s.over) return;
       if (act === 'continue') { s.keepPlaying = true; kit.save('game2048', id, s); return; }
       if (act !== 'mv' || val == null) return;
-      var n = sizeOf(s.diff), r = move(s.board, n, val);
+      var n = sizeOf(s.diff), prev = s.board.slice(), r = move(s.board, n, val);
       if (!r.moved) return;
       s.score += r.gained;
+      s.anim = { at: Date.now(), dir: val, prev: prev, gain: r.gained };
       var reached = s.board.indexOf(targetOf(s.diff)) > -1;
       if (reached && !s.won && !s.keepPlaying) {
         s.won = true;
@@ -117,16 +133,33 @@
     var el = e.target && e.target.closest ? e.target.closest('.otgame-game2048') : null;
     if (el) activeRoot = el;
   }, { passive: true });
+  // v2.3.0：键盘模式（方向键 + WASD，不区分大小写与左右顺序）
+  // 仅当该 2048 实例开启「键盘模式」且鼠标正悬停在组件框内才响应，避免误操作；
+  // 开关在组件右上角（滑动选择框），状态随对局存档保存。
+  var lastPtr = { x: -1, y: -1 };
+  document.addEventListener('pointermove', function (e) { lastPtr.x = e.clientX; lastPtr.y = e.clientY; }, { passive: true });
   document.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     var t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    var dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
+    var k = String(e.key || '').toLowerCase();
+    var dir = { arrowup: 'up', arrowdown: 'down', arrowleft: 'left', arrowright: 'right', w: 'up', s: 'down', a: 'left', d: 'right' }[k];
     if (!dir) return;
-    var root = (activeRoot && activeRoot.isConnected) ? activeRoot : visibleRoot();
-    if (!root) return;
-    var r = root.getBoundingClientRect();
-    if (r.bottom < 0 || r.top > innerHeight) return;
-    var el = root.querySelector('[data-oga-val="' + dir + '"]');
+    var roots = Array.prototype.slice.call(document.querySelectorAll('.otgame-game2048'));
+    var targetRoot = null;
+    for (var i = 0; i < roots.length; i++) {
+      var rt = roots[i];
+      if (!rt.querySelector('.og2048.kbd-on')) continue;
+      var hov = false;
+      try { hov = rt.matches(':hover'); } catch (err) {}
+      if (!hov) {
+        var rr = rt.getBoundingClientRect();
+        if (lastPtr.x >= rr.left && lastPtr.x <= rr.right && lastPtr.y >= rr.top && lastPtr.y <= rr.bottom) hov = true;
+      }
+      if (hov) { targetRoot = rt; break; }
+    }
+    if (!targetRoot) return;
+    var el = targetRoot.querySelector('.og2048-pad [data-oga-val="' + dir + '"]');
     if (!el) return;
     e.preventDefault();
     el.click();
