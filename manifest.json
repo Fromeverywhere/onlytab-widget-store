@@ -1,10 +1,23 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "2.3.2",
+  "version": "2.4.0",
   "updated": "2026-12-28",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
   "widgets": [
+    {
+      "type": "today_history",
+      "name": "那年今日",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "utility",
+      "icon": "📅",
+      "file": "widgets/today_history.js",
+      "desc": "Days Matter 大数字倒数/周年风格，内置全年 366 天精选历史事件，支持自定义纪念日、每日主题色、日期跳转与详情弹窗",
+      "author": "OnlyTab",
+      "requires": [],
+      "shot": "shots/today_history.webp"
+    },
     {
       "type": "ot-game-core",
       "name": "OnlyTab 小游戏运行库",
@@ -87,11 +100,11 @@
       "type": "chess",
       "name": "国际象棋",
       "kind": "widget",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "category": "games",
       "icon": "♜",
       "file": "widgets/chess.js",
-      "desc": "国际象棋，完整规则（易位/过路兵/升变/将死）、三档 AI、悔棋，双方最新手高亮",
+      "desc": "国际象棋，完整规则（易位/过路兵/升变/将死）、三档 AI、悔棋；修复落点蓝点定位偏移",
       "author": "OnlyTab",
       "requires": [
         "ot-game-core",
@@ -129,6 +142,21 @@
         "ot-game-core"
       ],
       "shot": "shots/checkers.webp"
+    },
+    {
+      "type": "intlcheckers",
+      "name": "国际跳棋",
+      "kind": "widget",
+      "version": "1.0.0",
+      "category": "games",
+      "icon": "🟠",
+      "file": "widgets/intlcheckers.js",
+      "desc": "国际标准 10×10 跳棋（20 子/方），王棋飞行、强制最大吃子与连跳、途经底线规则，三档 AI、悔棋、战绩记录",
+      "author": "OnlyTab",
+      "requires": [
+        "ot-game-core"
+      ],
+      "shot": "shots/intlcheckers.webp"
     },
     {
       "type": "shuangkou",

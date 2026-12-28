@@ -1,10 +1,18 @@
-/* 国际象棋 —— OnlyTab 小游戏组件 (v2.0.0)
+/* 国际象棋 —— OnlyTab 小游戏组件 (v2.1.1)
  * 规则引擎：BSD-2-Clause 开源项目 jhlywa/chess.js 0.12.0（vendor 于 core/chess-0.12.0.js），
  * 完整支持合法走子、王车易位、吃过路兵、升变、将军 / 将死 / 逼和判定。
  * 本文件负责界面、人机（按难度调搜索深度）、存档、悔棋、历史与最高分。 */
 (function () {
   'use strict';
   var K = window.OTGameKit; if (!K) return;
+  // v2.1.1：蓝点修复 —— 格子必须建立相对定位，伪元素落点圆点才不会相对整块面板居中放大
+  try {
+    if (!document.getElementById('otChessFixCss')) {
+      var st = document.createElement('style'); st.id = 'otChessFixCss';
+      st.textContent = '.ogCh-cell{position:relative!important;}.ogCh-cell span{position:relative;z-index:2;pointer-events:none;}.ogCh-cell.dest::after{z-index:1;pointer-events:none;width:26%;}';
+      document.head.appendChild(st);
+    }
+  } catch (e) {}
   var CH = window.Chess;
   var GLYPH = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙', k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
   var VAL = { k: 10000, q: 900, r: 500, b: 330, n: 320, p: 100 };
@@ -84,9 +92,11 @@
       for (var y = 0; y < 8; y++) for (var x = 0; x < 8; x++) {
         var i = idx(x, y), p = b[y][x];
         var name = String.fromCharCode(97 + x) + (8 - y);
-        var cls = 'ogCh-cell' + ((x + y) % 2 === 1 ? ' dark' : '') + (s.sel === i ? ' sel' : '') + (legalSet[name] ? ' dest' : '') + (marks[i] || '');
+        var isDest = !!legalSet[name];
+        var cls = 'ogCh-cell' + ((x + y) % 2 === 1 ? ' dark' : '') + (s.sel === i ? ' sel' : '') + (isDest ? ' dest' : '') + (marks[i] || '');
         var color = p && p.color === 'w' ? '#f8fafc' : '#0f172a';
-        cells += '<button type="button" class="' + cls + '" data-oga="' + (s.sel === i ? 'cancel' : (p && p.color === 'w' ? 'pick' : 'dest')) + '" data-oga-val="' + i + '">' +
+        var actCode = s.sel === i ? 'cancel' : (isDest ? 'dest' : (p && p.color === 'w' ? 'pick' : 'noop'));
+        cells += '<button type="button" class="' + cls + '" data-oga="' + actCode + '" data-oga-val="' + i + '">' +
           '<span style="color:' + color + '">' + (p ? GLYPH[p.type] : '') + '</span></button>';
       }
       var tip = c.in_check() ? '将军！' : '';
