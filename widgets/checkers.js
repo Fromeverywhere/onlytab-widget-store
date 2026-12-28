@@ -135,6 +135,7 @@
       var selM = s.sel >= 0 ? movesFor(s.board, s.sel) : null;
       var legal = {};
       if (selM) selM.all.forEach(function (q) { legal[q] = selM.jumps.indexOf(q) > -1 ? 'jump' : 'mv'; });
+      var anim = (K.animOn && K.animOn(s, 1000) && s.anim) ? s.anim : null;
       var cells = '', style;
       for (var q = 0; q < TOTAL; q++) {
         var cc = CELLS[q], v = s.board[q];
@@ -146,6 +147,10 @@
           if (m.to === q) marks += ' last-to last-' + pair[1];
         });
         var cls = 'ogC-cell' + (s.sel === q ? ' sel' : '') + (legal[q] ? ' ' + legal[q] : '') + marks;
+        if (anim) {
+          if (anim.to === q) cls += ' anim-land' + (anim.jump ? ' jump' : '');
+          if (anim.from === q) cls += ' anim-from';
+        }
         var act = s.sel === q ? 'cancel' : (v === 1 ? 'pick' : 'dest');
         cells += '<button type="button" class="' + cls + '" style="left:' + left + '%;top:' + top + '%" data-oga="' + act + '" data-oga-val="' + q + '">' +
           (v ? '<span class="ogC-piece ' + (v === 1 ? 'p1' : 'p2') + '"></span>' : '') + '</button>';
@@ -164,13 +169,17 @@
       s.hist = s.hist || []; s.hist.push(s.board.slice());
       if (s.hist.length > 60) s.hist.shift();
       var from = s.sel;
+      var wasJump = movesFor(s.board, from).jumps.indexOf(q) > -1;
       s.board[q] = 1; s.board[from] = 0; s.sel = -1; s.steps++;
       s.last = s.lastMe = { from: from, to: q, who: 'me' };
+      s.anim = { at: Date.now(), from: from, to: q, jump: wasJump, who: 'me' };
       if (won(s.board, 1)) { kit.finish('checkers', id, s, '🎉 你赢了！', s.steps, '难度 ' + s.diff, true); return; }
       var m = ai(s.board, kit.getDiff('checkers', id, 'normal'));
       if (m) {
+        var cpuJump = movesFor(s.board, m.from).jumps.indexOf(m.to) > -1;
         s.board[m.from] = 0; s.board[m.to] = 2; s.steps++;
         s.last = s.lastCpu = { from: m.from, to: m.to, who: 'cpu' };
+        s.anim = { at: Date.now(), from: m.from, to: m.to, jump: cpuJump, who: 'cpu' };
         if (won(s.board, 2)) { kit.finish('checkers', id, s, '💻 电脑赢了', s.steps, '难度 ' + s.diff, false); return; }
       }
       kit.save('checkers', id, s);
@@ -181,6 +190,7 @@
       s.board = s.hist.pop();
       s.steps = Math.max(0, s.steps - 2);
       s.sel = -1; s.last = s.lastMe = s.lastCpu = null; s.over = false; s.result = ''; s.recorded = false;
+      s.anim = null;
       kit.save('checkers', id, s);
     }
   });
