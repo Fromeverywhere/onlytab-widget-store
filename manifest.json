@@ -1,7 +1,7 @@
 {
   "name": "OnlyTab 小组件商城",
-  "version": "2.5.0",
-  "updated": "2026-12-28",
+  "version": "2.6.0",
+  "updated": "2026-12-29",
   "repo": "https://github.com/Fromeverywhere/onlytab-widget-store",
   "cdn": "https://cdn.jsdelivr.net/gh/Fromeverywhere/onlytab-widget-store@main/",
   "widgets": [
@@ -21,7 +21,7 @@
     {
       "type": "ot-game-core",
       "name": "OnlyTab 小游戏运行库",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "kind": "core",
       "file": "core/ot-game-kit.js",
       "desc": "存档/难度/历史弹窗/自适应缩放共享库；新增落子、吃子、跳子、出牌、2048 滑动合并动效与键盘模式基础样式"
