@@ -10,7 +10,7 @@
 (function () {
   'use strict';
   if (window.OTGameKit && window.OTGameKit.version === '2.3.0') return;
-  var K = { version: '2.3.0' };
+  var K = { version: '2.4.0' };
   var PFX = 'otgame_v1_';
   var REG = {};
   var BOUND = false;
@@ -36,6 +36,8 @@
         '@keyframes ogSlideD{0%{transform:translateY(-26px);opacity:.45}100%{transform:none;opacity:1}}',
         '@keyframes ogCardPlay{0%{transform:translateY(34px) scale(.7) rotate(-8deg);opacity:0}60%{transform:translateY(-5px) scale(1.06) rotate(2deg);opacity:1}100%{transform:none;opacity:1}}',
         '@keyframes ogLabelPop{0%{transform:scale(.7);opacity:0}55%{transform:scale(1.15);opacity:1}100%{transform:none;opacity:1}}',
+        /* v1.3.26：选中牌只弹金框，不覆盖 transform（否则会吃掉向上突出的位移） */
+        '@keyframes ogCardSel{0%{box-shadow:0 0 0 0 rgba(251,191,36,.2)}60%{box-shadow:0 0 0 4px rgba(251,191,36,.95)}100%{box-shadow:0 0 0 2px #fbbf24,0 7px 14px rgba(0,0,0,.45)}}',
         '@keyframes ogGainFloat{0%{opacity:0;transform:translateY(6px) scale(.7)}25%{opacity:1;transform:translateY(-4px) scale(1.12)}100%{opacity:0;transform:translateY(-22px) scale(.95)}}',
         '@keyframes ogKbdPulse{0%,100%{box-shadow:0 0 0 0 rgba(96,165,250,.0)}50%{box-shadow:0 0 0 4px rgba(96,165,250,.35)}}',
         /* 棋类：落子 / 吃子 / 跳子 / 来源格脉动 */
@@ -79,7 +81,7 @@
         '.ogP-play-label.anim-in{animation:ogLabelPop .42s ease both;color:#fbbf24;opacity:1;font-weight:700;}',
         '.ogP-mark.anim-mark{animation:ogLabelPop .4s ease both;color:#fde68a;}',
         '.ogP-mark.anim-pass{animation:ogLabelPop .4s ease both;color:#93c5fd;}',
-        '.ogP-card.on{animation:ogLabelPop .18s ease both;}'
+        '.ogP-card.on{animation:ogCardSel .18s ease both;}'
       ].join('\n');
       document.head.appendChild(ast);
     } catch (e) {}
