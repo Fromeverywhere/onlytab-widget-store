@@ -16,6 +16,9 @@
     st.id = XQ_CSS_ID;
     st.textContent = [
       '.ogX-board{background-image:none!important;}',
+      // v1.3.28：棋子与字形垂直居中，与主站 style.css 保持一致
+      '.ogX-cell{-webkit-appearance:none;appearance:none;margin:0;line-height:1;display:flex;align-items:center;justify-content:center;}',
+      '.ogX-cell span{box-sizing:border-box;margin:auto;text-align:center;line-height:1;padding-top:.06em;font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;}',
       '.ogX-board::before,.ogX-board::after{display:none!important;}',
       '.ogX-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;}',
       '.ogX-lines .xq-ln{stroke:rgba(103,68,30,.82);stroke-width:1.6;fill:none;}',
